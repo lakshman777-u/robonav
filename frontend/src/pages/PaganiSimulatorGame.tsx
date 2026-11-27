@@ -320,6 +320,31 @@ export const PaganiSimulatorGame = () => {
   const [soundMuted, setSoundMuted] = useState(true);
   const [distanceDriven, setDistanceDriven] = useState(0);
 
+  // 3-Timer States (Mission Trip Timer, 3-Min Standby Timer, 3x Simulation Speed Multiplier)
+  const [missionTimer, setMissionTimer] = useState(0); // Timer 1: Active trip elapsed seconds
+  const [standbyTimer, setStandbyTimer] = useState(180); // Timer 2: 3-min destination standby countdown
+  const [isWaitingAtDest, setIsWaitingAtDest] = useState(false);
+  const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2 | 3>(1); // Timer 3: 1x / 2x / 3x "Three-Time" Simulation Speed
+
+  // 3-Timer Interval Effect
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (isAutopilot || Math.abs(carRef.current.speed) > 0.05) {
+        setMissionTimer((m) => m + 1);
+      }
+      if (isWaitingAtDest) {
+        setStandbyTimer((s) => {
+          if (s <= 1) {
+            setIsWaitingAtDest(false);
+            return 180;
+          }
+          return s - 1;
+        });
+      }
+    }, 1000 / speedMultiplier);
+    return () => clearInterval(t);
+  }, [isAutopilot, isWaitingAtDest, speedMultiplier]);
+
   // Audio Context for Engine Sound
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscRef = useRef<OscillatorNode | null>(null);
@@ -706,6 +731,8 @@ export const PaganiSimulatorGame = () => {
             car.speed = 0;
             setIsAutopilot(false);
             setNavStatus(`ARRIVED SAFELY AT ${selectedDest.name.toUpperCase()}`);
+            setIsWaitingAtDest(true);
+            setStandbyTimer(180);
           }
         } else {
           const currentTarget = queue[0];
@@ -1633,21 +1660,56 @@ export const PaganiSimulatorGame = () => {
         {/* Left 3 Columns: Interactive House Canvas */}
         <div className="lg:col-span-3 space-y-4">
           <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl glass-panel aspect-[920/560]">
-            {/* HUD Telemetry Overlay */}
-            <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono">
+            {/* HUD Telemetry Overlay (Includes 3-Timer Cluster) */}
+            <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2">
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono pointer-events-none">
                 <span className="text-gray-400">SPEED:</span>{' '}
                 <span className="text-cyan-400 font-bold">{speedKmh} KM/H</span>
               </div>
 
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono">
+              {/* Timer 1: Active Mission Trip Timer */}
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-cyan-500/30 text-xs font-mono pointer-events-none text-cyan-300">
+                <span className="text-gray-400 font-bold">⏱️ TRIP:</span>{' '}
+                <span className="font-bold">{Math.floor(missionTimer / 60)}:{(missionTimer % 60).toString().padStart(2, '0')}</span>
+              </div>
+
+              {/* Timer 2: Destination Standby Countdown Timer */}
+              <div className={`px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border text-xs font-mono pointer-events-none ${
+                isWaitingAtDest 
+                  ? 'border-emerald-500 text-emerald-300 animate-pulse' 
+                  : 'border-white/10 text-gray-300'
+              }`}>
+                <span className="text-gray-400 font-bold">⏳ STANDBY:</span>{' '}
+                <span className="font-bold">{Math.floor(standbyTimer / 60)}:{(standbyTimer % 60).toString().padStart(2, '0')}</span>
+              </div>
+
+              {/* Timer 3: Simulation Speed Multiplier (1X, 2X, 3X "Three-Time") */}
+              <div className="px-2 py-1 rounded-xl bg-slate-950/85 backdrop-blur-md border border-cyan-500/40 text-xs font-mono flex items-center gap-1">
+                <span className="text-[10px] text-gray-400 font-bold">SPEED:</span>
+                {([1, 2, 3] as const).map(s => (
+                  <button
+                    key={s}
+                    onClick={() => setSpeedMultiplier(s)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-black transition-colors ${
+                      speedMultiplier === s 
+                        ? 'bg-cyan-500 text-black shadow-sm' 
+                        : 'bg-slate-900 text-gray-400 hover:text-white'
+                    }`}
+                    title={s === 3 ? 'Three-Time Fast Simulation' : `${s}x Speed`}
+                  >
+                    {s}X
+                  </button>
+                ))}
+              </div>
+
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono pointer-events-none">
                 <span className="text-gray-400">BATTERY:</span>{' '}
                 <span className={batteryDisplay > 25 ? 'text-green-400 font-bold' : 'text-red-400 font-bold'}>
                   {batteryDisplay}%
                 </span>
               </div>
 
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono">
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/10 text-xs font-mono pointer-events-none">
                 <span className="text-gray-400">DISTANCE:</span>{' '}
                 <span className="text-white font-bold">{distanceDriven}m</span>
               </div>

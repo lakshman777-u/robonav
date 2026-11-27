@@ -1,43 +1,43 @@
 import { useState } from 'react';
 import { SlamVideoGuide } from '../components/SlamVideoGuide';
-import { Video, Shield, Info, CheckCircle2, Navigation, Compass, Flag, Sliders, Play, Layers } from 'lucide-react';
+import { Video, Shield, Info, Navigation, Compass, Flag, Sliders, Play, Layers, Cpu, Scale, Disc } from 'lucide-react';
 
 export const VideoTutorials = () => {
   const [activeTab, setActiveTab] = useState<'video' | 'guide'>('video');
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* Top Banner */}
-      <div className="bg-dark-card border border-dark-border p-6 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
+    <div className="space-y-6 max-w-6xl mx-auto pb-12 font-sans">
+      {/* Top Banner with Cool Eyes Aesthetic */}
+      <div className="glass-panel border border-cyan-500/20 p-6 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
         <div>
-          <div className="flex items-center gap-2 text-red-400 font-bold text-xs uppercase tracking-wider mb-1">
-            <Video size={16} /> Official 2D SLAM & Multi-Room Video Guide
+          <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs uppercase tracking-wider mb-1 font-mono">
+            <Video size={16} /> Official 2D SLAM Video Guide with Voice Assistant
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
-            2D SLAM Mapping, Multi-Room Flags & Autonomous Navigation Guide
+            2D SLAM Mapping, Pin Connections & Room A–D Voice Guide
           </h2>
           <p className="text-sm text-gray-400 mt-1 max-w-3xl">
-            Interactive visual tutorial and operational reference: Learn how to scan with SLAM Toolbox, prevent overlapping walls, drive forward/backward, arrange Flags 1–5, select rooms, and execute the 5-step mapping workflow.
+            Interactive step-by-step tutorial with built-in voice narration: Learn necessary hardware equipment, ESP32 pin connections, LiDAR scans, marking Room A through D flags, speed tracking, and balance stabilization.
           </p>
         </div>
 
         {/* Tab switcher */}
-        <div className="flex bg-slate-900 border border-slate-800 p-1.5 rounded-xl self-stretch md:self-auto">
+        <div className="flex bg-slate-900/80 border border-white/10 p-1.5 rounded-2xl self-stretch md:self-auto font-mono">
           <button
             onClick={() => setActiveTab('video')}
-            className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'video' ? 'bg-red-600 text-white shadow-lg shadow-red-950/50' : 'text-gray-400 hover:text-white'
+            className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'video' ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-950/50' : 'text-gray-400 hover:text-white'
             }`}
           >
-            <Video size={16} /> Interactive Video Guide
+            <Video size={16} /> Interactive Voice Video
           </button>
           <button
             onClick={() => setActiveTab('guide')}
-            className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'guide' ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-950/50' : 'text-gray-400 hover:text-white'
+            className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'guide' ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/50' : 'text-gray-400 hover:text-white'
             }`}
           >
-            <Shield size={16} /> Step-by-Step Operator Manual
+            <Shield size={16} /> Step-by-Step Manual
           </button>
         </div>
       </div>
@@ -46,87 +46,87 @@ export const VideoTutorials = () => {
       <div className="space-y-6">
         <SlamVideoGuide />
 
-        {/* 6 Essential Operational Chapters / Summary Cards */}
-        <div className="bg-dark-card border border-dark-border p-6 rounded-2xl space-y-6 shadow-xl">
+        {/* 6 Essential Operational Summary Cards */}
+        <div className="glass-panel border border-white/10 p-6 rounded-3xl space-y-6 shadow-xl">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
             <div>
               <h4 className="text-lg font-black text-white flex items-center gap-2">
-                <Info className="text-red-400" size={20} />
-                Mastering the 2D SLAM & Multi-Room Navigation System
+                <Info className="text-cyan-400" size={20} />
+                Mastering the Autonomous 2D SLAM & Multi-Room Navigation System
               </h4>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Complete reference addressing all 6 stages of robot setup, LiDAR scanning, and 5-room autonomous navigation.
+              <p className="text-xs text-gray-400 mt-0.5 font-mono">
+                Complete operational guide addressing equipment, wiring, scanning, Room A–D marking, speed & balance.
               </p>
             </div>
-            <span className="text-[11px] font-mono font-bold px-3 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/30">
-              6 CHAPTERS • 60 FPS INTERACTIVE
+            <span className="text-[11px] font-mono font-bold px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+              6 STAGES • VOICE ASSISTANT ENABLED
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-mono">
-            {/* 1. SLAM Toolbox Scan */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
-              <div className="flex items-center gap-2 text-red-400 font-bold">
-                <Compass size={16} />
-                <span>1. SLAM TOOLBOX SCAN</span>
-              </div>
-              <p className="text-gray-300 font-sans text-xs">
-                Ensure the YDLIDAR X2 motor cable is facing <strong>North (Forward)</strong>. The sensor pulses 360 rays @ 11.9 Hz across the <code className="text-red-300">/scan</code> ROS 2 topic, displaying glowing red obstacle reflection dots.
-              </p>
-            </div>
-
-            {/* 2. Non-Overlapping Walls */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
+            {/* 1. Necessary Equipment */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
               <div className="flex items-center gap-2 text-cyan-400 font-bold">
-                <Layers size={16} />
-                <span>2. NON-OVERLAPPING WALLS</span>
+                <Cpu size={16} />
+                <span>1. NECESSARY EQUIPMENT</span>
               </div>
               <p className="text-gray-300 font-sans text-xs">
-                Walls never shift or duplicate because all LiDAR rays transform into a fixed global world frame with origin at <code className="text-cyan-300">(-15, -15)m</code>. Robot odometry accumulates cleanly without tearing.
+                Requires: <strong>ESP32-S3</strong> controller, <strong>YDLIDAR X2</strong> 360° laser, <strong>L298N</strong> motor driver, <strong>MPU9250</strong> 9-axis IMU, optical wheel encoders, ultrasonic sensor, USB camera, and 12V LiPo battery.
               </p>
             </div>
 
-            {/* 3. Forward & Backward Drive */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
-              <div className="flex items-center gap-2 text-amber-400 font-bold">
-                <Sliders size={16} />
-                <span>3. DRIVE CONTROLS (W / S / A / D)</span>
-              </div>
-              <p className="text-gray-300 font-sans text-xs">
-                Drive forward with <strong>W / ▲</strong>, backward with <strong>S / ▼</strong>, turn left with <strong>A / ◀</strong>, and turn right with <strong>D / ▶</strong>. Toggle Turtle (0.2 m/s) or Boost (0.6 m/s) and use E-Stop for emergency brakes.
-              </p>
-            </div>
-
-            {/* 4. Arrange Flags 1 to 5 */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold">
-                <Flag size={16} />
-                <span>4. ARRANGE FLAGS 1–5 IN ORDER</span>
-              </div>
-              <p className="text-gray-300 font-sans text-xs">
-                Drive to each target or click the 2D canvas: <strong>Flag 1</strong> (Room 1 Entrance), <strong>Flag 2</strong> (Room 2 Living), <strong>Flag 3</strong> (Room 3 Dining), <strong>Flag 4</strong> (Room 4 Kitchen), <strong>Flag 5</strong> (Room 5 Master Bed).
-              </p>
-            </div>
-
-            {/* 5. Room 1–5 Navigation */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
+            {/* 2. Pin Connections */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
               <div className="flex items-center gap-2 text-purple-400 font-bold">
-                <Navigation size={16} />
-                <span>5. ROOM 1–5 AUTONOMOUS NAV</span>
+                <Sliders size={16} />
+                <span>2. PIN CONNECTIONS & WIRING</span>
               </div>
               <p className="text-gray-300 font-sans text-xs">
-                Click any room button to launch autonomous navigation. The A* global planner renders a cyan ribbon around obstacles, guides the user, waits 5 minutes at the destination, and returns automatically to <code className="text-purple-300">HOME (0,0)</code>.
+                Motors: <strong>GPIO 25, 26, 27</strong> (Left) & <strong>GPIO 14, 12, 13</strong> (Right). Encoders: <strong>GPIO 34 & 35</strong>. MPU9250 I2C: <strong>GPIO 21 (SDA) & 22 (SCL)</strong> with VCC facing East. LiDAR on <strong>/dev/ttyUSB0</strong>.
               </p>
             </div>
 
-            {/* 6. 5-Step Order & Save */}
-            <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl space-y-2 hover:border-red-500/40 transition-colors">
-              <div className="flex items-center gap-2 text-blue-400 font-bold">
-                <Play size={16} />
-                <span>6. 5-STEP MASTER ORDER</span>
+            {/* 3. Non-Overlapping Walls */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold">
+                <Layers size={16} />
+                <span>3. LIDAR & ZERO WALL OVERLAP</span>
               </div>
               <p className="text-gray-300 font-sans text-xs">
-                Follow the strict sequence: <strong>1. START MAPPING</strong> → <strong>2. PAUSE</strong> (if aligning) → <strong>3. STOP MAPPING</strong> → <strong>4. SAVE MAP</strong> (commits to disk/database) → <strong>5. CLEAR / DELETE ALL</strong> (when resetting).
+                Laser sweeps 360° at 11.9 Hz. Walls do not shift or duplicate because all hits are converted into a fixed physical world frame anchored at origin <code className="text-emerald-300">(-15, -15)m</code>.
+              </p>
+            </div>
+
+            {/* 4. Marking Flags Room A, B, C, D */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
+              <div className="flex items-center gap-2 text-amber-400 font-bold">
+                <Flag size={16} />
+                <span>4. MARKING ROOM A, B, C, D</span>
+              </div>
+              <p className="text-gray-300 font-sans text-xs">
+                Two marking methods: <strong>Method 1</strong>: Click directly on the 2D SLAM grid. <strong>Method 2</strong>: Drive robot to room door with W/S/A/D and click &quot;Set Flag at Robot Position&quot;.
+              </p>
+            </div>
+
+            {/* 5. Speed & Balance */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
+              <div className="flex items-center gap-2 text-blue-400 font-bold">
+                <Scale size={16} />
+                <span>5. SPEED & BALANCE</span>
+              </div>
+              <p className="text-gray-300 font-sans text-xs">
+                Odometer measures linear velocity <code className="text-blue-300">v = Δs/Δt</code>. Accelerometer gravity vector and gyroscope rates actively balance chassis pitch and roll on inclines.
+              </p>
+            </div>
+
+            {/* 6. Navigation & 5-Step Order */}
+            <div className="p-4 bg-slate-950/70 border border-white/10 rounded-2xl space-y-2 hover:border-cyan-500/40 transition-colors">
+              <div className="flex items-center gap-2 text-pink-400 font-bold">
+                <Navigation size={16} />
+                <span>6. AUTONOMOUS NAV & 5 STEPS</span>
+              </div>
+              <p className="text-gray-300 font-sans text-xs">
+                A* path planner generates collision-free ribbon, guides to destination, waits 5 minutes, and auto-docks home. Follow: <strong>1. Start Mapping</strong> → <strong>2. Pause</strong> → <strong>3. Stop</strong> → <strong>4. Save</strong> → <strong>5. Clear</strong>.
               </p>
             </div>
           </div>

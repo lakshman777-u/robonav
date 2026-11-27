@@ -1,5 +1,9 @@
 import { Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
-import { LayoutDashboard, Map as MapIcon, Scan, Gamepad2, MapPin, Navigation as NavIcon, Radio, Wifi, ScrollText, Settings as SettingsIcon, LogOut, Video, Cpu } from 'lucide-react';
+import { 
+  LayoutDashboard, Scan, Gamepad2, Navigation as NavIcon, 
+  Wifi, ScrollText, Settings as SettingsIcon, LogOut, Video, 
+  Sliders, Camera, Compass, Activity, Disc, Scale, RotateCw
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useRobotStatus } from '../hooks/useRobotStatus';
 import { useCarTrim } from '../context/CarTrimContext';
@@ -11,25 +15,16 @@ import { HardwareIndicators } from '../components/HardwareIndicators';
 import { RobotStatus } from '../components/RobotStatus';
 import { ManualControl } from '../components/ManualControl';
 import { EmergencyStop } from '../components/EmergencyStop';
-import { DestinationList } from '../components/DestinationList';
-import { NavigationPanel } from '../components/NavigationPanel';
 import { AutonomousNavigationPanel } from '../components/AutonomousNavigationPanel';
+import { DirectionalRobotEyes } from '../components/DirectionalRobotEyes';
 import { Mapping } from './Mapping';
-import { Navigation } from './Navigation';
 import { Settings } from './Settings';
-import { Sensors } from './Sensors';
 import { RobotConnection } from './RobotConnection';
 import { ApiDocs } from './ApiDocs';
 import { VideoTutorials } from './VideoTutorials';
 import { PaganiSimulatorGame } from './PaganiSimulatorGame';
-import { SystemLog } from '../components/SystemLog';
-import { LidarSignalsHUD } from '../components/LidarSignalsHUD';
 import { RobotLiveCamera } from './RobotLiveCamera';
-import { LiveRobotTracking } from './LiveRobotTracking';
-import { RobotSensorMonitor } from './RobotSensorMonitor';
 import { HardwareConfigPanel } from '../components/HardwareConfigPanel';
-import { Camera, Compass, Activity, Sliders } from 'lucide-react';
-
 
 const SidebarLink = ({ to, icon: Icon, label }: { to: string; icon: any; label: string }) => {
   const location = useLocation();
@@ -41,87 +36,228 @@ const SidebarLink = ({ to, icon: Icon, label }: { to: string; icon: any; label: 
       to={to}
       className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-200 text-xs font-bold ${
         isActive
-          ? 'text-white shadow-lg border border-white/20'
+          ? 'text-white shadow-lg border border-cyan-500/40'
           : 'text-gray-400 hover:bg-slate-900/60 hover:text-white'
       }`}
       style={{
-        backgroundColor: isActive ? `${config.primaryColor}25` : undefined,
-        borderColor: isActive ? `${config.primaryColor}60` : undefined,
-        color: isActive ? '#ffffff' : undefined,
-        boxShadow: isActive ? `0 0 16px ${config.primaryColor}30` : undefined
+        backgroundColor: isActive ? `${config.primaryColor}20` : undefined,
+        borderColor: isActive ? `${config.primaryColor}50` : undefined,
+        boxShadow: isActive ? `0 0 16px ${config.primaryColor}25` : undefined
       }}
     >
-      <Icon size={18} style={{ color: isActive ? config.primaryColor : undefined }} />
+      <Icon size={17} style={{ color: isActive ? config.primaryColor : undefined }} />
       <span>{label}</span>
     </Link>
   );
 };
 
-const DashboardHome = () => (
-  <div className="space-y-5 pb-6">
-    {/* Hardware Link Indicators */}
-    <HardwareIndicators />
+const DashboardHome = () => {
+  const { robotStatus } = useRobotStatus();
+  const { config } = useCarTrim();
 
-    {/* Side-by-Side Live Camera & Live 2D Map (Requirements #11, #13, #14, #42) */}
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      {/* Left: Live Camera View */}
-      <div className="h-[480px] rounded-2xl overflow-hidden">
-        <LiveCamera />
-      </div>
+  const speed = robotStatus?.velocity ?? 0.0;
+  const mpu = robotStatus?.mpu9250 || {
+    accelerometer: { magnitude: 9.81, tilt: 0.3 },
+    gyroscope: { z: 0.0 },
+    magnetometer: { heading: 90.0, direction: 'N' },
+    orientation: { roll: 0.4, pitch: -0.2 }
+  };
+  const roll = mpu.orientation?.roll ?? 0.4;
+  const pitch = mpu.orientation?.pitch ?? -0.2;
+  const isBalanced = Math.abs(roll) < 5.0 && Math.abs(pitch) < 5.0;
 
-      {/* Right: Live 2D SLAM Map (Fixed World Frame, Dynamic LiDAR Angle) */}
-      <div className="h-[480px] rounded-2xl overflow-hidden border border-white/10 shadow-2xl glass-panel relative">
-        <MapCanvas />
-      </div>
-    </div>
+  return (
+    <div className="space-y-5 pb-8 max-w-7xl mx-auto">
+      {/* 1. Hardware Link Indicators */}
+      <HardwareIndicators />
 
-    {/* Live LiDAR Signals Suite & Real-time Optical Waveform Scanner */}
-    <LidarSignalsHUD />
-
-    {/* Autonomous Room Navigation & Waypoint Dispatch (1-Click Flags 1-4 & Point-to-Point) */}
-    <AutonomousNavigationPanel />
-
-    {/* House Simulation Quick Launch Banner */}
-    <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-950/40 via-purple-950/40 to-slate-950/80 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-4 shadow-xl">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
-          <Gamepad2 size={22} />
+      {/* 2. Side-by-Side: Robot Live Camera (Left) & 2D SLAM Map (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Left: Robot View Camera */}
+        <div className="h-[460px] rounded-2xl overflow-hidden glass-panel border border-cyan-500/20 shadow-xl">
+          <LiveCamera />
         </div>
-        <div>
-          <div className="text-sm font-black text-white tracking-wide flex items-center gap-2">
-            <span>PAGANI ARCHITECTURAL HOUSE SIMULATOR</span>
-            <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono font-bold">
-              3 PAGANI TRIMS • 5 ROOMS
+
+        {/* Right: Live 2D SLAM Map Canvas */}
+        <div className="h-[460px] rounded-2xl overflow-hidden glass-panel border border-cyan-500/20 shadow-xl relative">
+          <MapCanvas />
+        </div>
+      </div>
+
+      {/* 3. Center Robot Face & 4/6 Core Telemetry Hub (Robot Eyes, Speed, Balance, Sensors) */}
+      <div className="glass-panel p-5 rounded-2xl border border-white/10 shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-white/10 gap-2 font-mono">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />
+            <span className="text-sm font-black text-white tracking-wide uppercase">
+              Robot Core Intelligence, Eyes & Balance Telemetry
             </span>
           </div>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Test autonomous trail navigation in the 5-room floor plan with Zen Garden, living room, and master suite.
-          </p>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className={`px-2.5 py-0.5 rounded-full font-bold border ${
+              isBalanced 
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' 
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            }`}>
+              {isBalanced ? '● CHASSIS BALANCED' : '▲ INCLINE STABILIZING'}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 font-bold">
+              SPEED: {Math.abs(speed).toFixed(2)} M/S
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+          {/* Left: Directional Robot Eye Animation */}
+          <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-950/70 border border-white/5 space-y-1">
+            <DirectionalRobotEyes
+              expression={robotStatus?.oled_expression || 'HAPPY'}
+              direction={robotStatus?.direction || 'STOPPED'}
+              size="md"
+              showLabel={true}
+              showOledBezel={true}
+            />
+          </div>
+
+          {/* Center: Speed, RPM & Chassis Balance Level */}
+          <div className="p-4 rounded-2xl bg-slate-950/70 border border-white/5 space-y-3 font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-white/5 pb-2">
+              <span className="font-bold text-gray-300 flex items-center gap-1.5">
+                <Scale size={14} className="text-cyan-400" />
+                SPEED & CHASSIS BALANCE
+              </span>
+              <span className="text-cyan-300 font-bold">
+                Pitch: {pitch.toFixed(1)}° | Roll: {roll.toFixed(1)}°
+              </span>
+            </div>
+
+            {/* Linear Speed Bar */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-gray-400">
+                <span>Forward Velocity:</span>
+                <span className="text-white font-bold">{Math.abs(speed).toFixed(2)} m/s ({Math.min(8500, Math.floor(Math.abs(speed) * 17000))} RPM)</span>
+              </div>
+              <div className="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-white/10">
+                <div 
+                  className="h-full bg-cyan-400 rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, (Math.abs(speed) / 0.6) * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Chassis Balance Tilt Level Indicator */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-gray-400">
+                <span>Chassis Tilt Stabilization:</span>
+                <span className="text-emerald-400 font-bold">{isBalanced ? 'Stable Horizon' : 'Compensating'}</span>
+              </div>
+              <div className="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-white/10 relative">
+                <div 
+                  className="h-full bg-emerald-400 rounded-full transition-all duration-200"
+                  style={{ 
+                    width: '30%',
+                    marginLeft: `${Math.max(0, Math.min(70, 35 + pitch * 3))}%`
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Right: 4 & 6 Components Quick Telemetry Cluster */}
+          <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
+            {/* Magnetometer */}
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-white/5 space-y-1">
+              <div className="text-[10px] text-amber-400 font-bold flex items-center gap-1">
+                <Compass size={12} /> MAGNETOMETER
+              </div>
+              <div className="text-sm font-black text-white">
+                {mpu.magnetometer?.heading?.toFixed(0) || '90'}° {mpu.magnetometer?.direction || 'N'}
+              </div>
+              <div className="text-[9px] text-gray-400">VCC East Aligned</div>
+            </div>
+
+            {/* Gyroscope */}
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-white/5 space-y-1">
+              <div className="text-[10px] text-purple-400 font-bold flex items-center gap-1">
+                <RotateCw size={12} /> GYROSCOPE
+              </div>
+              <div className="text-sm font-black text-white">
+                {mpu.gyroscope?.z?.toFixed(2) || '0.00'} <span className="text-[9px] text-gray-400">rad/s</span>
+              </div>
+              <div className="text-[9px] text-gray-400">Drift Compensated</div>
+            </div>
+
+            {/* Accelerometer */}
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-white/5 space-y-1">
+              <div className="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
+                <Activity size={12} /> ACCELEROMETER
+              </div>
+              <div className="text-sm font-black text-white">
+                {mpu.accelerometer?.magnitude?.toFixed(2) || '9.81'} <span className="text-[9px] text-gray-400">m/s²</span>
+              </div>
+              <div className="text-[9px] text-gray-400">Tilt: {mpu.accelerometer?.tilt?.toFixed(1) || '0.3'}°</div>
+            </div>
+
+            {/* Odometer */}
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-white/5 space-y-1">
+              <div className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                <Disc size={12} /> ODOMETER
+              </div>
+              <div className="text-sm font-black text-white">
+                {Math.abs(speed).toFixed(2)} <span className="text-[9px] text-gray-400">m/s</span>
+              </div>
+              <div className="text-[9px] text-gray-400">v = Δs/Δt Active</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <Link
-        to="/admin/simulator-game"
-        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(6,182,212,0.4)] active:scale-95 flex items-center gap-2"
-      >
-        <Gamepad2 size={16} /> Launch House Simulator
-      </Link>
-    </div>
+      {/* 4. Autonomous Room Navigation & Waypoint Dispatch (Room A, Room B, Room C, Room D) */}
+      <AutonomousNavigationPanel />
 
-    {/* Cockpit Gauges & Controls */}
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-      <div className="lg:col-span-2">
-        <CockpitGauges />
+      {/* 5. House Simulation 3-Timer Banner */}
+      <div className="p-4 rounded-2xl glass-panel border border-cyan-500/30 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
+            <Gamepad2 size={22} />
+          </div>
+          <div>
+            <div className="text-sm font-black text-white tracking-wide flex items-center gap-2">
+              <span>PAGANI ARCHITECTURAL HOUSE SIMULATOR (3-TIMER ACTIVE)</span>
+              <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono font-bold">
+                1X / 2X / 3X SPEED • 5 ROOMS
+              </span>
+            </div>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Mission trip timer, 5-min standby timer, and 3x simulation acceleration with collision avoidance.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          to="/admin/simulator-game"
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(6,182,212,0.3)] active:scale-95 flex items-center gap-2 font-mono"
+        >
+          <Gamepad2 size={16} /> Launch House Simulator
+        </Link>
       </div>
 
-      <div className="flex flex-col gap-4">
-        <RobotStatus />
-        <ManualControl />
-        <EmergencyStop />
+      {/* 6. Cockpit Gauges & Manual Steering Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2">
+          <CockpitGauges />
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <RobotStatus />
+          <ManualControl />
+          <EmergencyStop />
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const AdminDashboard = () => {
   const { logout, isAdmin } = useAuth();
@@ -133,17 +269,16 @@ export const AdminDashboard = () => {
   const isBridgeConnected = Boolean(robotStatus?.bridge?.active);
   const isBridgeStreaming = isBridgeConnected && Boolean((robotStatus?.bridge?.scans_published || 0) > 0 || (robotStatus?.bridge?.scan_hz || 0) > 0 || robotStatus?.hardware?.udp_bridge === 'STREAMING');
   const bridgeHz = robotStatus?.bridge?.scan_hz ? robotStatus.bridge.scan_hz.toFixed(1) : '10.0';
-  const lidarRxBytes = robotStatus?.bridge?.esp32_lidar_rx_bytes ?? 0;
 
   return (
     <div className="h-screen flex text-slate-100 overflow-hidden relative">
-      {/* Sidebar with Glassmorphic Carbon Texture */}
-      <div className="w-64 bg-slate-950/85 backdrop-blur-2xl border-r border-white/10 flex flex-col z-20 shadow-2xl">
+      {/* Streamlined Sidebar with Cool Eyes Glassmorphic Styling */}
+      <div className="w-64 bg-[#0a0f1d]/90 backdrop-blur-md border-r border-cyan-500/15 flex flex-col z-20 shadow-2xl">
         <div className="p-5 border-b border-white/10">
           <div className="flex items-center gap-2 mb-1">
-            <Cpu size={16} style={{ color: config.primaryColor }} />
-            <span className="text-[10px] font-mono uppercase tracking-widest text-gray-400">
-              {config.badge}
+            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+            <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 font-bold">
+              AUTONOMOUS NAV
             </span>
           </div>
 
@@ -162,24 +297,17 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
+        {/* 9 Essential Channels Only */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          <SidebarLink to="/admin" icon={LayoutDashboard} label="Cockpit Dashboard" />
-          <SidebarLink to="/admin/live-camera" icon={Camera} label="Robot Live Camera" />
-          <SidebarLink to="/admin/tracking" icon={Compass} label="Live Robot Tracking" />
-          <SidebarLink to="/admin/sensor-monitor" icon={Activity} label="Sensor Monitor (MPU9250)" />
-          <SidebarLink to="/admin/hardware" icon={Sliders} label="Hardware Config (ESP32-S3)" />
-          <SidebarLink to="/admin/simulator-game" icon={Gamepad2} label="🎮 House Simulator (3 Trims)" />
-          <SidebarLink to="/admin/map" icon={MapIcon} label="2D Live Map" />
-          <SidebarLink to="/admin/mapping" icon={Scan} label="Live 2D Mapping" />
-          <SidebarLink to="/admin/control" icon={NavIcon} label="Chassis Drive" />
-          <SidebarLink to="/admin/destinations" icon={MapPin} label="Destinations" />
-          <SidebarLink to="/admin/navigation" icon={NavIcon} label="Autonomous Nav" />
-          <SidebarLink to="/admin/sensors" icon={Radio} label="Telemetry Sensors" />
+          <SidebarLink to="/admin" icon={LayoutDashboard} label="Grid Dashboard" />
+          <SidebarLink to="/admin/live-camera" icon={Camera} label="Robot View Camera" />
+          <SidebarLink to="/admin/mapping" icon={Scan} label="2D SLAM Mapping" />
+          <SidebarLink to="/admin/hardware" icon={Sliders} label="Hardware & 4/6 Sensors" />
+          <SidebarLink to="/admin/simulator-game" icon={Gamepad2} label="House Simulator (3-Timer)" />
           <SidebarLink to="/admin/connection" icon={Wifi} label="Robot Link" />
-          <SidebarLink to="/admin/logs" icon={ScrollText} label="System Logs" />
-          <SidebarLink to="/admin/tutorials" icon={Video} label="Video Guides" />
-          <SidebarLink to="/admin/settings" icon={SettingsIcon} label="Settings" />
-          <SidebarLink to="/admin/api-docs" icon={ScrollText} label="API Docs" />
+          <SidebarLink to="/admin/tutorials" icon={Video} label="Video Guide (Voice)" />
+          <SidebarLink to="/admin/settings" icon={SettingsIcon} label="Settings & API Keys" />
+          <SidebarLink to="/admin/api-docs" icon={ScrollText} label="API Documentation" />
         </div>
 
         <div className="p-4 border-t border-white/10">
@@ -195,7 +323,7 @@ export const AdminDashboard = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
         {/* Cockpit Top Bar */}
-        <div className="h-16 bg-slate-950/70 backdrop-blur-xl border-b border-white/10 flex items-center px-6 justify-between shadow-lg z-10">
+        <div className="h-16 bg-[#0a0f1d]/80 backdrop-blur-md border-b border-cyan-500/15 flex items-center px-6 justify-between shadow-lg z-10">
           {/* Left: Trim Switcher & Video Guides & Game Button */}
           <div className="flex items-center gap-3">
             <CarTrimSelector />
@@ -211,7 +339,7 @@ export const AdminDashboard = () => {
               to="/admin/tutorials"
               className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-purple-600/20 text-purple-300 border border-purple-600/40 hover:bg-purple-600/30 rounded-xl text-xs font-bold transition-all shadow-sm"
             >
-              <Video size={14} /> ▶ Video Guides
+              <Video size={14} /> ▶ Video Guide
             </Link>
           </div>
 
@@ -221,7 +349,7 @@ export const AdminDashboard = () => {
               isBridgeStreaming 
                 ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-300 shadow-[0_0_12px_rgba(6,182,212,0.3)]' 
                 : isBridgeConnected
-                  ? 'bg-sky-950/60 border-sky-500/50 text-sky-300 shadow-[0_0_8px_rgba(14,165,233,0.2)]'
+                  ? 'bg-sky-950/60 border-sky-500/50 text-sky-300'
                   : 'bg-slate-900 border-white/10 text-gray-400'
             }`}>
               <span className={`w-2 h-2 rounded-full ${
@@ -231,58 +359,15 @@ export const AdminDashboard = () => {
                     ? 'bg-sky-400' 
                     : 'bg-gray-500'
               }`} />
-              <span className="font-bold">ESP32 DEVKIT:</span>
-              <span className={
-                isBridgeStreaming 
-                  ? 'text-cyan-300 font-black' 
-                  : isBridgeConnected 
-                    ? 'text-sky-400 font-bold' 
-                    : 'text-gray-400'
-              }>
-                {isBridgeStreaming ? 'STREAMING' : isBridgeConnected ? 'ONLINE (WIFI OK)' : 'STANDBY'}
+              <span className="font-bold">ROBOT LINK:</span>
+              <span className={isBridgeStreaming ? 'text-cyan-300 font-black' : 'text-gray-400'}>
+                {isBridgeStreaming ? 'STREAMING' : isBridgeConnected ? 'CONNECTED' : 'STANDBY'}
               </span>
             </div>
 
-            <div className={`hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-all ${
-              isBridgeStreaming 
-                ? 'bg-purple-950/60 border-purple-500/50 text-purple-300 shadow-[0_0_8px_rgba(168,85,247,0.2)]' 
-                : isBridgeConnected
-                  ? 'bg-indigo-950/60 border-indigo-500/40 text-indigo-300'
-                  : 'bg-slate-900 border-white/10 text-gray-500'
-            }`}>
-              <span>UDP BRIDGE:</span>
-              <span className={`font-bold ${isBridgeStreaming ? 'text-purple-300' : isBridgeConnected ? 'text-indigo-300' : 'text-gray-400'}`}>
-                {isBridgeStreaming ? `${bridgeHz} HZ` : isBridgeConnected ? 'PORT 4210' : '10.0 HZ (IDLE)'}
-              </span>
-            </div>
-
-            <div className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-all ${
-              isBridgeStreaming 
-                ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)]' 
-                : isBridgeConnected
-                  ? lidarRxBytes <= 1
-                    ? 'bg-amber-950/60 border-amber-500/50 text-amber-300'
-                    : 'bg-blue-950/60 border-blue-500/40 text-blue-300'
-                  : 'bg-slate-900 border-white/10 text-gray-500'
-            }`}>
-              <span>YDLIDAR X2:</span>
-              <span className={`font-bold ${
-                isBridgeStreaming 
-                  ? 'text-emerald-400' 
-                  : isBridgeConnected 
-                    ? lidarRxBytes <= 1
-                      ? 'text-amber-400'
-                      : 'text-blue-400'
-                    : 'text-gray-400'
-              }`}>
-                {isBridgeStreaming 
-                  ? 'ACTIVE' 
-                  : isBridgeConnected 
-                    ? lidarRxBytes <= 1
-                      ? 'NO DATA (CHECK MOTOR / RX)'
-                      : 'CONNECTING...'
-                    : 'READY'}
-              </span>
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/10 bg-slate-900/60 text-xs font-mono text-gray-300">
+              <span>SCAN RATE:</span>
+              <span className="font-bold text-cyan-300">{bridgeHz} HZ</span>
             </div>
           </div>
         </div>
@@ -292,21 +377,23 @@ export const AdminDashboard = () => {
           <Routes>
             <Route path="/" element={<DashboardHome />} />
             <Route path="/live-camera" element={<RobotLiveCamera />} />
-            <Route path="/tracking" element={<LiveRobotTracking />} />
-            <Route path="/sensor-monitor" element={<RobotSensorMonitor />} />
+            <Route path="/mapping" element={<Mapping />} />
             <Route path="/hardware" element={<HardwareConfigPanel />} />
             <Route path="/simulator-game" element={<PaganiSimulatorGame />} />
-            <Route path="/map" element={<div className="h-[calc(100vh-8rem)] rounded-2xl overflow-hidden glass-panel border border-white/10"><MapCanvas /></div>} />
-            <Route path="/mapping" element={<Mapping />} />
-            <Route path="/control" element={<div className="max-w-md space-y-4"><ManualControl /><EmergencyStop /></div>} />
-            <Route path="/destinations" element={<div className="max-w-2xl"><DestinationList /></div>} />
-            <Route path="/navigation" element={<div className="max-w-5xl flex gap-4"><div className="flex-1"><Navigation /></div><div className="w-80"><NavigationPanel /></div></div>} />
-            <Route path="/sensors" element={<Sensors />} />
             <Route path="/connection" element={<RobotConnection />} />
-            <Route path="/logs" element={<div className="h-[calc(100vh-8rem)]"><SystemLog /></div>} />
             <Route path="/tutorials" element={<VideoTutorials />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/api-docs" element={<ApiDocs />} />
+
+            {/* Seamless Fallbacks for Legacy Sub-Routes */}
+            <Route path="/tracking" element={<Navigate to="/admin/mapping" replace />} />
+            <Route path="/map" element={<Navigate to="/admin/mapping" replace />} />
+            <Route path="/sensor-monitor" element={<Navigate to="/admin/hardware" replace />} />
+            <Route path="/sensors" element={<Navigate to="/admin/hardware" replace />} />
+            <Route path="/control" element={<Navigate to="/admin" replace />} />
+            <Route path="/destinations" element={<Navigate to="/admin/mapping" replace />} />
+            <Route path="/navigation" element={<Navigate to="/admin/mapping" replace />} />
+            <Route path="/logs" element={<Navigate to="/admin/settings" replace />} />
           </Routes>
         </div>
       </div>

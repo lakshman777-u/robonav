@@ -2,26 +2,77 @@ import { useState, useEffect, useRef } from 'react';
 import { 
   Play, Pause, RotateCcw, Video, Scan, Gamepad2, 
   Flag, Compass, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Layers,
-  UploadCloud, Volume2, VolumeX
+  Volume2, VolumeX, Cpu, Sliders, CheckCircle2, Scale, Disc, 
+  Sparkles, Info, ShieldAlert, MapPin, Zap
 } from 'lucide-react';
 
-interface GuideRoom {
+export interface EquipmentItem {
   id: number;
   name: string;
-  roomNum: string;
-  flagLabel: string;
+  role: string;
+  specs: string;
+  status: string;
+  color: string;
+}
+
+export const NECESSARY_EQUIPMENT: EquipmentItem[] = [
+  { id: 1, name: 'ESP32 / ESP32-S3 Microcontroller', role: 'Main Robot Controller', specs: '240 MHz Dual-Core, 8MB PSRAM, Wi-Fi & BLE', status: 'REQUIRED', color: '#38bdf8' },
+  { id: 2, name: 'YDLIDAR X2 360° Laser Scanner', role: '2D SLAM Mapping & Obstacles', specs: '360° Sweep, 11.9 Hz, 8m Range, /dev/ttyUSB0', status: 'REQUIRED', color: '#ef4444' },
+  { id: 3, name: 'L298N Dual H-Bridge Motor Driver', role: 'Wheel Motor Actuation', specs: 'Dual DC Motors, PWM Speed & Direction Control', status: 'REQUIRED', color: '#a855f7' },
+  { id: 4, name: 'MPU9250 / MPU6050 6/9-Axis IMU', role: 'Magnetometer, Gyro & Accelerometer', specs: 'Chassis Balance, Tilt & Heading (VCC East)', status: 'REQUIRED', color: '#f59e0b' },
+  { id: 5, name: 'Optical Wheel Encoders', role: 'Odometer Speed & Distance', specs: 'Dual Interrupt Pins, v = Δs/Δt Velocity', status: 'REQUIRED', color: '#10b981' },
+  { id: 6, name: 'HC-SR04 Ultrasonic Sensor', role: 'Front Proximity Watchdog', specs: '2cm–400cm Detection, Hardware Auto-Brake', status: 'REQUIRED', color: '#06b6d4' },
+  { id: 7, name: 'USB / CSI Camera Module', role: 'Live First-Person Video Feed', specs: '640x480 @ 24 FPS, Low Latency Stream', status: 'REQUIRED', color: '#ec4899' },
+  { id: 8, name: '11.1V/12V LiPo Battery + 5V Buck', role: 'High-Current Clean Power Bus', specs: 'Separate 12V Motor & 5V Logic Power Rails', status: 'REQUIRED', color: '#eab308' },
+  { id: 9, name: 'Host Laptop / Raspberry Pi 5', role: 'ROS 2 SLAM Toolbox & Backend', specs: 'Ubuntu Linux, ROS 2 Humble, FastAPI Hub', status: 'REQUIRED', color: '#3b82f6' },
+];
+
+export interface PinConnection {
+  component: string;
+  pinOnComponent: string;
+  esp32Pin: string;
+  wireColor: string;
+  purpose: string;
+}
+
+export const PIN_CONNECTIONS: PinConnection[] = [
+  // Motors
+  { component: 'L298N Driver', pinOnComponent: 'ENA (Left PWM)', esp32Pin: 'GPIO 25', wireColor: '#a855f7', purpose: 'Left Motor Speed PWM' },
+  { component: 'L298N Driver', pinOnComponent: 'IN1', esp32Pin: 'GPIO 26', wireColor: '#a855f7', purpose: 'Left Motor Forward' },
+  { component: 'L298N Driver', pinOnComponent: 'IN2', esp32Pin: 'GPIO 27', wireColor: '#a855f7', purpose: 'Left Motor Reverse' },
+  { component: 'L298N Driver', pinOnComponent: 'IN3', esp32Pin: 'GPIO 14', wireColor: '#a855f7', purpose: 'Right Motor Forward' },
+  { component: 'L298N Driver', pinOnComponent: 'IN4', esp32Pin: 'GPIO 12', wireColor: '#a855f7', purpose: 'Right Motor Reverse' },
+  { component: 'L298N Driver', pinOnComponent: 'ENB (Right PWM)', esp32Pin: 'GPIO 13', wireColor: '#a855f7', purpose: 'Right Motor Speed PWM' },
+  // Wheel Encoders (Odometer)
+  { component: 'Wheel Encoders', pinOnComponent: 'Left Encoder Signal', esp32Pin: 'GPIO 34', wireColor: '#10b981', purpose: 'Odometer Left Wheel Tick Interrupt' },
+  { component: 'Wheel Encoders', pinOnComponent: 'Right Encoder Signal', esp32Pin: 'GPIO 35', wireColor: '#10b981', purpose: 'Odometer Right Wheel Tick Interrupt' },
+  // IMU MPU9250
+  { component: 'MPU9250 IMU', pinOnComponent: 'SDA (Data)', esp32Pin: 'GPIO 21', wireColor: '#f59e0b', purpose: 'I2C Data (Compass, Gyro, Accel)' },
+  { component: 'MPU9250 IMU', pinOnComponent: 'SCL (Clock)', esp32Pin: 'GPIO 22', wireColor: '#f59e0b', purpose: 'I2C 400kHz Clock Bus' },
+  { component: 'MPU9250 IMU', pinOnComponent: 'VCC / GND', esp32Pin: '3.3V / GND', wireColor: '#ef4444', purpose: 'VCC Mounted Facing East (Robot Right)' },
+  // Ultrasonic HC-SR04
+  { component: 'HC-SR04 Sonar', pinOnComponent: 'TRIG', esp32Pin: 'GPIO 5', wireColor: '#06b6d4', purpose: '10μs Ultrasound Trigger Pulse' },
+  { component: 'HC-SR04 Sonar', pinOnComponent: 'ECHO', esp32Pin: 'GPIO 18', wireColor: '#06b6d4', purpose: '3.3V Divided Echo Return' },
+  // YDLIDAR X2
+  { component: 'YDLIDAR X2', pinOnComponent: 'USB Serial Data', esp32Pin: '/dev/ttyUSB0', wireColor: '#ef4444', purpose: 'Plugs directly into Host PC / Pi, Facing North' },
+];
+
+export interface RoomFlag {
+  id: string;
+  name: string;
+  flagNumber: number;
+  label: string;
   color: string;
   x: number;
   y: number;
   desc: string;
 }
 
-const GUIDE_ROOMS: GuideRoom[] = [
-  { id: 1, name: 'Entrance / Entryway', roomNum: 'Room 1', flagLabel: 'Flag 1', color: '#06b6d4', x: 190, y: 250, desc: 'Lobby entry point & Home dock adjacent' },
-  { id: 2, name: 'Living Room', roomNum: 'Room 2', flagLabel: 'Flag 2', color: '#a855f7', x: 80, y: 210, desc: 'Southwest spacious lounge area' },
-  { id: 3, name: 'Dining Area', roomNum: 'Room 3', flagLabel: 'Flag 3', color: '#10b981', x: 130, y: 75, desc: 'Northwest central dining hall' },
-  { id: 4, name: 'Kitchen', roomNum: 'Room 4', flagLabel: 'Flag 4', color: '#f59e0b', x: 260, y: 65, desc: 'Northeast kitchen & pantry wing' },
-  { id: 5, name: 'Master Bedroom', roomNum: 'Room 5', flagLabel: 'Flag 5', color: '#ef4444', x: 380, y: 85, desc: 'Far east primary master suite' },
+export const ROOM_FLAGS: RoomFlag[] = [
+  { id: 'ROOM-A', name: 'Room A', flagNumber: 1, label: 'Flag A (Room A)', color: '#10b981', x: 80, y: 190, desc: 'Reception & Welcome Hallway' },
+  { id: 'ROOM-B', name: 'Room B', flagNumber: 2, label: 'Flag B (Room B)', color: '#06b6d4', x: 190, y: 70, desc: 'Central Conference & Meeting Room' },
+  { id: 'ROOM-C', name: 'Room C', flagNumber: 3, label: 'Flag C (Room C)', color: '#a855f7', x: 340, y: 80, desc: 'Robotics Lab & Electronics Testing' },
+  { id: 'ROOM-D', name: 'Room D', flagNumber: 4, label: 'Flag D (Room D)', color: '#f59e0b', x: 330, y: 220, desc: 'Kitchen & Dining Lounge' },
 ];
 
 export const SlamVideoGuide = () => {
@@ -30,84 +81,137 @@ export const SlamVideoGuide = () => {
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [currentTime, setCurrentTime] = useState(0); // 0 to 72 seconds
   const totalDuration = 72;
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [activeChapter, setActiveChapter] = useState(1);
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
-  const [interactiveMode, setInteractiveMode] = useState<'video' | 'sandbox'>('video');
-  const [customVideoUrl, setCustomVideoUrl] = useState<string | null>(null);
-  const [mode, setMode] = useState<'simulation' | 'custom'>('simulation');
-
-  // Interactive Sandbox overrides
-  const [sandboxPos, setSandboxPos] = useState({ x: 190, y: 155, heading: 90 });
-  const [sandboxSpeedMode, setSandboxSpeedMode] = useState<'TURTLE' | 'BOOST'>('TURTLE');
+  const [selectedRoomId, setSelectedRoomId] = useState<string>('ROOM-A');
+  const [voiceTranscript, setVoiceTranscript] = useState<string>('Welcome to the Autonomous Robot Guide. I will narrate all required equipment, pin connections, LiDAR scans, and Room A through D flag marking step-by-step.');
   const lastSpokenChapterRef = useRef<number>(0);
 
-  // Chapters definition
+  // Chapters Definition (12s each = 72s total)
   const chapters = [
-    { id: 1, start: 0, end: 12, title: '1. SLAM Toolbox Scan', icon: Scan, desc: 'Start node, YDLIDAR facing North, 360° laser sweep rays @ 11.9 Hz' },
-    { id: 2, start: 12, end: 24, title: '2. 2D Map & Zero Overlap', icon: Layers, desc: 'Fixed world frame (worldToCanvas) stops wall drift & overlapping lines' },
-    { id: 3, start: 24, end: 36, title: '3. Drive Forward & Back', icon: Gamepad2, desc: 'Move forward/backward (W/S), turn (A/D), Turtle vs Boost mode, E-Stop' },
-    { id: 4, start: 36, end: 48, title: '4. Arrange Flags 1 to 5', icon: Flag, desc: 'Arrange Flag 1 to 5 in sequential order for Room 1, 2, 3, 4, 5' },
-    { id: 5, start: 48, end: 60, title: '5. Select & Navigate Rooms', icon: Compass, desc: 'Select Room 1-5, A* path planning ribbon, auto-guide & return to Home' },
-    { id: 6, start: 60, end: 72, title: '6. Master Order & Save', icon: UploadCloud, desc: 'Complete 5-step operational order, save to DB, export high-res PNG' },
+    { 
+      id: 1, 
+      start: 0, 
+      end: 12, 
+      title: '1. Necessary Equipment & Parts', 
+      icon: Cpu, 
+      narration: 'Chapter 1: Necessary Equipment. You will need an ESP32 or ESP32-S3 microcontroller, a YDLIDAR X2 laser scanner, an L298N motor driver, an MPU9250 nine-axis sensor for magnetometer, gyroscope and accelerometer, optical wheel encoders for odometer speed, an ultrasonic sensor, a USB camera, and a 12-volt battery.' 
+    },
+    { 
+      id: 2, 
+      start: 12, 
+      end: 24, 
+      title: '2. Pin Connections & Wiring', 
+      icon: Sliders, 
+      narration: 'Chapter 2: Pin Connections. Connect motor pins to GPIO 25, 26, 27 on the left and GPIO 14, 12, 13 on the right. Wire optical wheel encoders to GPIO 34 and 35 for odometer feedback. Connect the MPU9250 IMU to I2C pins GPIO 21 and 22 with VCC facing East. Plug the YDLIDAR X2 into your host USB port at dev ttyUSB0 facing North.' 
+    },
+    { 
+      id: 3, 
+      start: 24, 
+      end: 36, 
+      title: '3. LiDAR Scans & Non-Overlapping Walls', 
+      icon: Scan, 
+      narration: 'Chapter 3: LiDAR Scans and Non-Overlapping Walls. The YDLIDAR pulses 360 rays at 11.9 Hertz across the scan topic. Walls do not overlap because all points are anchored to a fixed physical world coordinate frame at origin minus 15, minus 15 meters. As the robot moves, existing walls stay locked in place.' 
+    },
+    { 
+      id: 4, 
+      start: 36, 
+      end: 48, 
+      title: '4. Marking Flags: Room A, B, C, D', 
+      icon: Flag, 
+      narration: 'Chapter 4: Marking Flags for Room A, Room B, Room C, and Room D. You can mark flags in two ways: first, click directly on the 2D SLAM coordinate map to place the flag. Second, drive the robot manually to the room door using W, S, A, D controls, and click Fix Flag at Robot Position. Each flag registers with exact coordinates.' 
+    },
+    { 
+      id: 5, 
+      start: 48, 
+      end: 60, 
+      title: '5. Speed & Balance Stabilization', 
+      icon: Scale, 
+      narration: 'Chapter 5: Robot Speed and Balance. The wheel encoders measure linear speed as delta s over delta t, shown on your speedometer in meters per second. Meanwhile, the accelerometer and gyroscope continuously monitor chassis pitch and roll to maintain balance on inclines and prevent tipping.' 
+    },
+    { 
+      id: 6, 
+      start: 60, 
+      end: 72, 
+      title: '6. Autonomous Nav & Master Order', 
+      icon: Compass, 
+      narration: 'Chapter 6: Navigation and Master Order. Click any room button to dispatch the robot. The A-star planner generates a cyan path ribbon around obstacles. Upon arrival, the robot waits for 5 minutes before auto-docking home. Follow the five-step order: Start Mapping, Pause, Stop Mapping, Save Map, and Clear Map.' 
+    },
   ];
 
-  // Voice narration helper using browser SpeechSynthesis
-  const speakCaption = (text: string) => {
+  // Voice Narration Function (Web Speech API)
+  const speakText = (text: string) => {
     if (!voiceEnabled || typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.05 * playbackSpeed;
+      utterance.rate = 1.0 * playbackSpeed;
       utterance.pitch = 1.0;
+      utterance.volume = 1.0;
       window.speechSynthesis.speak(utterance);
     } catch {}
   };
 
-  // Determine active chapter from current time
+  // Synchronize Voice Assistant with Chapters
   useEffect(() => {
     const ch = chapters.find(c => currentTime >= c.start && currentTime < c.end) || chapters[0];
     if (ch.id !== activeChapter) {
       setActiveChapter(ch.id);
+      setVoiceTranscript(ch.narration);
       if (voiceEnabled && ch.id !== lastSpokenChapterRef.current) {
         lastSpokenChapterRef.current = ch.id;
-        speakCaption(`${ch.title}. ${ch.desc}`);
+        speakText(ch.narration);
       }
     }
   }, [currentTime, voiceEnabled, activeChapter, playbackSpeed]);
 
-  // Animation frame loop
+  // Animation Loop for 60 FPS Canvas
   useEffect(() => {
     let animId: number;
-    let lastTimestamp = performance.now();
+    let lastTime = performance.now();
 
     const loop = (now: number) => {
-      const dt = (now - lastTimestamp) / 1000;
-      lastTimestamp = now;
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
 
-      if (isPlaying && mode === 'simulation') {
-        setCurrentTime((prev) => {
+      if (isPlaying) {
+        setCurrentTime(prev => {
           const next = prev + dt * playbackSpeed;
           return next >= totalDuration ? 0 : next;
         });
       }
 
-      renderCanvas();
+      drawGuideCanvas();
       animId = requestAnimationFrame(loop);
     };
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [isPlaying, playbackSpeed, mode, currentTime, interactiveMode, sandboxPos, selectedRoomId]);
+  }, [isPlaying, playbackSpeed, activeChapter, selectedRoomId]);
 
-  // Jump to chapter
-  const jumpToChapter = (startSec: number) => {
-    setCurrentTime(startSec);
-    setIsPlaying(true);
+  // Jump to Chapter Helper
+  const jumpToChapter = (chId: number) => {
+    const ch = chapters.find(c => c.id === chId);
+    if (ch) {
+      setCurrentTime(ch.start);
+      setIsPlaying(true);
+      setActiveChapter(ch.id);
+      setVoiceTranscript(ch.narration);
+      lastSpokenChapterRef.current = ch.id;
+      if (voiceEnabled) {
+        speakText(ch.narration);
+      }
+    }
   };
 
-  // Main high-performance render function
-  const renderCanvas = () => {
+  // Replay Current Audio
+  const handleReplayVoice = () => {
+    const ch = chapters.find(c => c.id === activeChapter) || chapters[0];
+    speakText(ch.narration);
+  };
+
+  // Canvas Drawing Engine
+  const drawGuideCanvas = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -115,934 +219,644 @@ export const SlamVideoGuide = () => {
 
     const w = canvas.width;
     const h = canvas.height;
-    const t = currentTime;
 
-    // Deep Obsidian Floor Background (#06080e)
-    ctx.fillStyle = '#06080e';
+    // Background: Calm Cool-Eyes Slate (#070b14)
+    ctx.fillStyle = '#070b14';
     ctx.fillRect(0, 0, w, h);
 
-    // Left Pane: 2D House Floor Plan SLAM Map (Width: 62% of canvas)
-    const mapW = w * 0.62;
-    const mapH = h - 52;
-    const mapX = 14;
-    const mapY = 14;
+    // Subtle Grid Lines
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 30) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += 30) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
 
+    // Top Header on Canvas
+    const ch = chapters.find(c => c.id === activeChapter) || chapters[0];
+    ctx.fillStyle = 'rgba(11, 18, 32, 0.9)';
+    ctx.fillRect(15, 12, w - 30, 42);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(15, 12, w - 30, 42);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(`STAGE ${ch.id} / 6: ${ch.title.toUpperCase()}`, 28, 37);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px monospace';
+    ctx.fillText(`${currentTime.toFixed(1)}s / ${totalDuration}s`, w - 120, 37);
+
+    // Render Canvas based on Active Chapter
+    switch (activeChapter) {
+      case 1:
+        drawChapter1Equipment(ctx, w, h);
+        break;
+      case 2:
+        drawChapter2PinConnections(ctx, w, h);
+        break;
+      case 3:
+        drawChapter3LidarAndWalls(ctx, w, h);
+        break;
+      case 4:
+        drawChapter4RoomFlags(ctx, w, h);
+        break;
+      case 5:
+        drawChapter5SpeedAndBalance(ctx, w, h);
+        break;
+      case 6:
+        drawChapter6AutonomousNav(ctx, w, h);
+        break;
+      default:
+        drawChapter1Equipment(ctx, w, h);
+    }
+  };
+
+  // Chapter 1: Necessary Equipment Display
+  const drawChapter1Equipment = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     ctx.save();
+
+    // Central Robot Chassis Wireframe
+    const cx = w * 0.32;
+    const cy = h * 0.54;
+
+    // Robot Puck Body
     ctx.beginPath();
-    ctx.rect(mapX, mapY, mapW, mapH);
-    ctx.clip();
-
-    // Map Floor base
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(mapX, mapY, mapW, mapH);
-
-    // 1. Draw subtle 1-meter grid dots
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    for (let gx = mapX + 15; gx < mapX + mapW; gx += 20) {
-      for (let gy = mapY + 15; gy < mapY + mapH; gy += 20) {
-        ctx.fillRect(gx, gy, 1.5, 1.5);
-      }
-    }
-
-    // 2. Reference House Geometry (Walls scaled to fit map pane)
-    const hx1 = mapX + 25;
-    const hx2 = mapX + mapW - 25;
-    const hy1 = mapY + 25;
-    const hy2 = mapY + mapH - 25;
-    const midX = (hx1 + hx2) / 2;
-    const midY = (hy1 + hy2) / 2;
-
-    // Explored floor mask (charcoal floor revealed progressively in Chapters 1 & 2)
-    let exploreProgress = 1.0;
-    if (t < 12) {
-      exploreProgress = Math.min(1.0, 0.25 + (t / 12) * 0.35); // Initial scan reveal
-    } else if (t < 24) {
-      exploreProgress = Math.min(1.0, 0.60 + ((t - 12) / 12) * 0.40); // 100% full house reveal
-    }
-
-    // Explored floor fill
-    ctx.fillStyle = '#141824';
-    ctx.fillRect(hx1, hy1, (hx2 - hx1) * exploreProgress, hy2 - hy1);
-
-    // Architectural Room Boundaries (Solid Red Walls #ef4444)
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Outer Perimeter
-    ctx.strokeRect(hx1, hy1, hx2 - hx1, hy2 - hy1);
-
-    // Interior Partition Walls
-    // Divider 1: Left Wing (Living & Dining)
-    ctx.beginPath();
-    ctx.moveTo(hx1 + 140, hy1);
-    ctx.lineTo(hx1 + 140, hy1 + 90);
-    ctx.moveTo(hx1 + 140, hy1 + 130);
-    ctx.lineTo(hx1 + 140, hy2);
+    ctx.arc(cx, cy, 55, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Divider 2: Living Room / Dining Area horizontal wall
+    // Wheels
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(cx - 68, cy - 25, 10, 50); // Left Wheel
+    ctx.fillRect(cx + 58, cy - 25, 10, 50); // Right Wheel
+
+    // LiDAR on top
     ctx.beginPath();
-    ctx.moveTo(hx1, hy1 + 110);
-    ctx.lineTo(hx1 + 95, hy1 + 110);
-    ctx.moveTo(hx1 + 125, hy1 + 110);
-    ctx.lineTo(hx1 + 140, hy1 + 110);
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fillStyle = '#ef4444';
+    ctx.fill();
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Divider 3: Central Kitchen North Wall
+    // North Indicator Arrow
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(hx1 + 140, hy1 + 95);
-    ctx.lineTo(hx1 + 250, hy1 + 95);
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx, cy - 40);
+    ctx.lineTo(cx - 5, cy - 32);
+    ctx.moveTo(cx, cy - 40);
+    ctx.lineTo(cx + 5, cy - 32);
     ctx.stroke();
 
-    // Divider 4: Central Hallway South Wall
-    ctx.beginPath();
-    ctx.moveTo(hx1 + 140, hy1 + 175);
-    ctx.lineTo(hx1 + 220, hy1 + 175);
-    ctx.moveTo(hx1 + 250, hy1 + 175);
-    ctx.lineTo(hx1 + 330, hy1 + 175);
-    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('▲ NORTH', cx - 22, cy - 46);
 
-    // Divider 5: Right Wing (Master Bedroom partition)
-    ctx.beginPath();
-    ctx.moveTo(hx1 + 330, hy1);
-    ctx.lineTo(hx1 + 330, hy1 + 90);
-    ctx.moveTo(hx1 + 330, hy1 + 135);
-    ctx.lineTo(hx1 + 330, hy2);
-    ctx.stroke();
+    // Equipment Labels Box on the Right
+    const startX = w * 0.54;
+    let startY = 75;
 
-    // Architectural Room Labels on floor
-    const rooms = [
-      { name: 'Room 1: Entrance', x: hx1 + 190, y: hy2 - 35, col: '#06b6d4' },
-      { name: 'Room 2: Living Room', x: hx1 + 70, y: hy2 - 45, col: '#a855f7' },
-      { name: 'Room 3: Dining Area', x: hx1 + 70, y: hy1 + 55, col: '#10b981' },
-      { name: 'Room 4: Kitchen', x: hx1 + 235, y: hy1 + 45, col: '#f59e0b' },
-      { name: 'Room 5: Master Bed', x: hx2 - 75, y: hy1 + 55, col: '#ef4444' },
-      { name: 'Central Hallway', x: midX, y: midY, col: '#64748b' }
-    ];
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('NECESSARY HARDWARE CHECKLIST:', startX, startY);
+    startY += 20;
 
-    rooms.forEach(r => {
-      ctx.fillStyle = r.col;
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(r.name, r.x, r.y);
+    NECESSARY_EQUIPMENT.slice(0, 7).forEach((eq, idx) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.fillRect(startX, startY - 14, w * 0.42, 24);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.strokeRect(startX, startY - 14, w * 0.42, 24);
+
+      ctx.fillStyle = eq.color;
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`✓ ${eq.name}`, startX + 8, startY + 2);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '9px monospace';
+      ctx.fillText(eq.role, startX + 18, startY + 16);
+
+      startY += 30;
     });
 
-    // 3. HOME (0,0) Green Bullseye Marker
-    const homeX = hx1 + 190;
-    const homeY = hy1 + 135;
+    ctx.restore();
+  };
+
+  // Chapter 2: Pin Connections Diagram
+  const drawChapter2PinConnections = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.save();
+
+    // Central ESP32 Chip Illustration
+    const espX = w * 0.28;
+    const espY = h * 0.52;
+    const espW = 110;
+    const espH = 160;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(espX - espW/2, espY - espH/2, espW, espH);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(espX - espW/2, espY - espH/2, espW, espH);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('ESP32-S3', espX - 30, espY - 45);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '9px monospace';
+    ctx.fillText('DUAL CORE', espX - 28, espY - 30);
+    ctx.fillText('240 MHz', espX - 22, espY - 15);
+
+    // Pin List on Right
+    const listX = w * 0.50;
+    let listY = 75;
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('PIN CONNECTIONS & WIRING ARCHITECTURE:', listX, listY);
+    listY += 20;
+
+    PIN_CONNECTIONS.slice(0, 7).forEach((pin) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(listX, listY - 14, w * 0.46, 24);
+      ctx.strokeStyle = `${pin.wireColor}50`;
+      ctx.strokeRect(listX, listY - 14, w * 0.46, 24);
+
+      // Colored Indicator Dot
+      ctx.fillStyle = pin.wireColor;
+      ctx.beginPath();
+      ctx.arc(listX + 12, listY - 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(`${pin.component}: ${pin.pinOnComponent}`, listX + 24, listY + 1);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`➔ ${pin.esp32Pin}`, listX + 220, listY + 1);
+
+      listY += 29;
+    });
+
+    ctx.restore();
+  };
+
+  // Chapter 3: LiDAR Scans & Non-overlapping 2D Map
+  const drawChapter3LidarAndWalls = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.save();
+
+    // Map Outer Border Box (Fixed World Frame)
+    const mapX = 40;
+    const mapY = 70;
+    const mapW = w - 80;
+    const mapH = h - 90;
+
+    ctx.fillStyle = '#06080e';
+    ctx.fillRect(mapX, mapY, mapW, mapH);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+    // Interior Partition Walls (Red Lines)
     ctx.beginPath();
-    ctx.arc(homeX, homeY, 9, 0, Math.PI * 2);
-    ctx.strokeStyle = '#22c55e';
-    ctx.lineWidth = 1.5;
+    // Wall 1
+    ctx.moveTo(mapX + 180, mapY);
+    ctx.lineTo(mapX + 180, mapY + 120);
+    // Wall 2
+    ctx.moveTo(mapX + 180, mapY + 180);
+    ctx.lineTo(mapX + 180, mapY + mapH);
+    // Horizontal Wall
+    ctx.moveTo(mapX, mapY + 150);
+    ctx.lineTo(mapX + 180, mapY + 150);
+    // East Wall
+    ctx.moveTo(mapX + 360, mapY + 80);
+    ctx.lineTo(mapX + 360, mapY + mapH);
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.arc(homeX, homeY, 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#22c55e';
-    ctx.fill();
+    // Robot Position in Fixed World Coordinates
+    const rx = mapX + 100 + Math.sin(currentTime * 0.8) * 40;
+    const ry = mapY + 80 + Math.cos(currentTime * 0.8) * 30;
 
-    ctx.fillStyle = '#4ade80';
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('HOME (0,0)', homeX, homeY - 14);
-
-    // Dynamic Robot Coordinates & Pose across chapters
-    let rx = homeX;
-    let ry = homeY;
-    let headingDeg = 90;
-
-    if (interactiveMode === 'sandbox') {
-      rx = sandboxPos.x;
-      ry = sandboxPos.y;
-      headingDeg = sandboxPos.heading;
-    } else {
-      if (t < 12) {
-        headingDeg = (90 + Math.sin(t * 1.5) * 25);
-        rx = homeX;
-        ry = homeY;
-      } else if (t < 24) {
-        const p = (t - 12) / 12;
-        rx = homeX - p * 60;
-        ry = homeY - Math.sin(p * Math.PI) * 15;
-        headingDeg = 180 - p * 30;
-      } else if (t < 36) {
-        const subT = t - 24;
-        if (subT < 4) {
-          const p = subT / 4;
-          rx = homeX - 30 + p * 70;
-          ry = homeY;
-          headingDeg = 0;
-        } else if (subT < 8) {
-          const p = (subT - 4) / 4;
-          rx = homeX + 40 - p * 50;
-          ry = homeY;
-          headingDeg = 0;
-        } else {
-          rx = homeX - 10;
-          ry = homeY;
-          headingDeg = (subT - 8) * 45;
-        }
-      } else if (t < 48) {
-        rx = homeX;
-        ry = homeY;
-        headingDeg = 90;
-      } else if (t < 60) {
-        const p = (t - 48) / 12;
-        if (p < 0.5) {
-          const np = p * 2;
-          rx = homeX + np * 45;
-          ry = homeY - np * 70;
-          headingDeg = 45;
-        } else {
-          const np = (p - 0.5) * 2;
-          rx = homeX + 45 + np * 120;
-          ry = homeY - 70 + np * 20;
-          headingDeg = 15;
-        }
-      } else {
-        const p = (t - 60) / 12;
-        rx = (hx2 - 75) - p * ((hx2 - 75) - homeX);
-        ry = (hy1 + 55) + p * (homeY - (hy1 + 55));
-        headingDeg = 210;
-      }
-    }
-
-    // CHAPTER 2 VISUAL: Demonstrating "ZERO OVERLAPPING WALLS"
-    if (t >= 12 && t < 24) {
-      ctx.fillStyle = '#020617';
-      ctx.fillRect(mapX + 15, mapY + 12, 280, 24);
-      ctx.strokeStyle = '#22c55e';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(mapX + 15, mapY + 12, 280, 24);
-
-      ctx.fillStyle = '#4ade80';
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('✓ ROOT FIX: Fixed World Coordinates (Zero Drift)', mapX + 22, mapY + 28);
-    }
-
-    // CHAPTER 4 & 5 VISUAL: Displaying Flags 1 to 5 in Sequential Order
-    const flagCoords = [
-      { id: 1, name: 'Flag 1 (Room 1)', x: hx1 + 190, y: hy2 - 35, col: '#06b6d4', showAt: 36.5 },
-      { id: 2, name: 'Flag 2 (Room 2)', x: hx1 + 70, y: hy2 - 45, col: '#a855f7', showAt: 38.5 },
-      { id: 3, name: 'Flag 3 (Room 3)', x: hx1 + 70, y: hy1 + 55, col: '#10b981', showAt: 40.5 },
-      { id: 4, name: 'Flag 4 (Room 4)', x: hx1 + 235, y: hy1 + 45, col: '#f59e0b', showAt: 42.5 },
-      { id: 5, name: 'Flag 5 (Room 5)', x: hx2 - 75, y: hy1 + 55, col: '#ef4444', showAt: 44.5 },
-    ];
-
-    if (t >= 36 || interactiveMode === 'sandbox') {
-      flagCoords.forEach(f => {
-        if (t >= f.showAt || t >= 48 || interactiveMode === 'sandbox') {
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, 11 + Math.sin(t * 6) * 3, 0, Math.PI * 2);
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, 7, 0, Math.PI * 2);
-          ctx.fillStyle = f.col;
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.fillStyle = '#020617';
-          ctx.fillRect(f.x - 30, f.y - 24, 60, 14);
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(f.x - 30, f.y - 24, 60, 14);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 8px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(`FLAG ${f.id}`, f.x, f.y - 14);
-        }
-      });
-    }
-
-    // CHAPTER 5 VISUAL: Planned Autonomous Navigation Ribbon (A* Path)
-    if ((t >= 48 && t < 60) || selectedRoomId !== null) {
-      const targetFlag = flagCoords.find(f => f.id === (selectedRoomId || 4)) || flagCoords[3];
-
-      ctx.save();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
-      ctx.shadowColor = '#ef4444';
-      ctx.shadowBlur = 8;
-
-      ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      const cornerX = midX;
-      const cornerY = midY;
-      ctx.lineTo(cornerX, cornerY);
-      ctx.lineTo(targetFlag.x, targetFlag.y);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.arc(targetFlag.x, targetFlag.y, 16 + Math.sin(t * 8) * 4, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    // CHAPTER 1 & 2: 360° Live LiDAR Scan Sweep Rays & Neon Reflection Hits
-    const radHeading = (headingDeg * Math.PI) / 180;
-    const numRays = 40;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.12)';
-    ctx.lineWidth = 0.5;
-
+    // 360° Laser Scan Rays with Glowing Reflection Dots
+    const numRays = 36;
     for (let i = 0; i < numRays; i++) {
-      const rayAngle = radHeading + (i * (Math.PI * 2 / numRays));
-      const dist = 55 + Math.sin(rayAngle * 3 + t * 4) * 25;
-      const hitX = rx + Math.cos(rayAngle) * dist;
-      const hitY = ry + Math.sin(rayAngle) * dist;
+      const angle = (i * Math.PI * 2) / numRays + currentTime * 2.5;
+      const rayLen = 50 + Math.abs(Math.sin(angle * 3 + currentTime)) * 40;
+      const hitX = rx + Math.cos(angle) * rayLen;
+      const hitY = ry + Math.sin(angle) * rayLen;
 
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.25)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(hitX, hitY);
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(hitX, hitY, 2.2, 0, Math.PI * 2);
+      // Glowing hit dot
       ctx.fillStyle = '#ff2222';
-      ctx.shadowColor = '#ef4444';
-      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.arc(hitX, hitY, 2, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
 
-    // 4. Draw Robot Chassis, Wheels, Heading Pointer & Laser Diode
-    ctx.save();
-    ctx.translate(rx, ry);
-    ctx.rotate(-radHeading + Math.PI / 2);
-
-    // Left & Right Tires
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-14, -12, 7, 6);
-    ctx.fillRect(7, -12, 7, 6);
-    ctx.fillRect(-14, 6, 7, 6);
-    ctx.fillRect(7, 6, 7, 6);
-
-    // Chassis Body
-    ctx.fillStyle = '#090d16';
+    // Robot Puck
+    ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.arc(rx, ry, 12, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 2;
-    ctx.shadowColor = '#ef4444';
-    ctx.shadowBlur = 6;
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    // Heading Pointer
-    ctx.fillStyle = '#ff4444';
+    // Fixed World Frame Banner
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(mapX + 15, mapY + 15, 320, 48);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+    ctx.strokeRect(mapX + 15, mapY + 15, 320, 48);
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('FIXED WORLD FRAME: ORIGIN (-15, -15)m', mapX + 25, mapY + 34);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px monospace';
+    ctx.fillText('Zero wall drift • No duplicate overlapping lines', mapX + 25, mapY + 49);
+
+    ctx.restore();
+  };
+
+  // Chapter 4: Marking Flags (Room A, Room B, Room C, Room D)
+  const drawChapter4RoomFlags = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.save();
+
+    const mapX = 40;
+    const mapY = 70;
+    const mapW = w - 80;
+    const mapH = h - 90;
+
+    // Floor Plan
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(mapX, mapY, mapW, mapH);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+    // Partition walls
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(0, -11);
-    ctx.lineTo(-4, -4);
-    ctx.lineTo(4, -4);
-    ctx.closePath();
+    ctx.moveTo(mapX + mapW * 0.45, mapY);
+    ctx.lineTo(mapX + mapW * 0.45, mapY + mapH * 0.4);
+    ctx.moveTo(mapX + mapW * 0.45, mapY + mapH * 0.6);
+    ctx.lineTo(mapX + mapW * 0.45, mapY + mapH);
+    ctx.moveTo(mapX, mapY + mapH * 0.5);
+    ctx.lineTo(mapX + mapW * 0.45, mapY + mapH * 0.5);
+    ctx.stroke();
+
+    // Draw Room A, B, C, D Flags with Visual Markers
+    ROOM_FLAGS.forEach((room) => {
+      const rx = mapX + (room.x / 420) * mapW;
+      const ry = mapY + (room.y / 280) * mapH;
+
+      // Flag Pin Marker
+      ctx.fillStyle = room.color;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Flag Label Banner
+      ctx.fillStyle = 'rgba(11, 18, 32, 0.85)';
+      ctx.fillRect(rx - 45, ry - 32, 90, 20);
+      ctx.strokeStyle = room.color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx - 45, ry - 32, 90, 20);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText(room.name, rx - 35, ry - 18);
+    });
+
+    // Instructions Box on Bottom-Left
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+    ctx.fillRect(mapX + 15, mapY + mapH - 75, 420, 60);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+    ctx.strokeRect(mapX + 15, mapY + mapH - 75, 420, 60);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('HOW TO MARK ROOM A, B, C, D FLAGS:', mapX + 25, mapY + mapH - 55);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '10px monospace';
+    ctx.fillText('METHOD 1: Click directly on the 2D grid to place flag', mapX + 25, mapY + mapH - 38);
+    ctx.fillText('METHOD 2: Drive robot to room door & click "Set Flag at Robot"', mapX + 25, mapY + mapH - 22);
+
+    ctx.restore();
+  };
+
+  // Chapter 5: Speed & Balance Stabilization
+  const drawChapter5SpeedAndBalance = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.save();
+
+    // Left: Speedometer Gauge Simulation
+    const dialX = w * 0.28;
+    const dialY = h * 0.54;
+
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, 65, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
     ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-    // Ruby Laser Diode
-    ctx.fillStyle = '#ff2222';
+    const simSpeed = 0.35 + Math.sin(currentTime * 2) * 0.15;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText(`${simSpeed.toFixed(2)}`, dialX - 28, dialY + 5);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '10px monospace';
+    ctx.fillText('M / S', dialX - 15, dialY + 22);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px monospace';
+    ctx.fillText('ODOMETER VELOCITY', dialX - 50, dialY + 45);
+
+    // Right: Chassis Incline & Balance Level Simulation
+    const balX = w * 0.65;
+    const balY = h * 0.54;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(balX - 140, balY - 70, 280, 140);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+    ctx.strokeRect(balX - 140, balY - 70, 280, 140);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('CHASSIS BALANCE STABILIZATION', balX - 120, balY - 45);
+
+    // Artificial Horizon / Tilt Bar
+    const tiltAngle = Math.sin(currentTime * 1.5) * 4;
+    ctx.save();
+    ctx.translate(balX, balY);
+    ctx.rotate((tiltAngle * Math.PI) / 180);
+
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(-90, 0);
+    ctx.lineTo(90, 0);
+    ctx.stroke();
+
+    // Center Level Marker
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
-    ctx.restore(); // End map clip
-
-    // Right Pane: Explanatory Chapter Cockpit UI
-    const uiX = mapW + 28;
-    const uiW = w - uiX - 14;
-    const uiH = mapH;
-
-    ctx.fillStyle = '#0b1120';
-    ctx.beginPath();
-    ctx.roundRect(uiX, mapY, uiW, uiH, 12);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Chapter Title Badge
-    const curChapter = chapters.find(c => t >= c.start && t < c.end) || chapters[0];
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(uiX + 10, mapY + 10, uiW - 20, 38);
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(uiX + 10, mapY + 10, uiW - 20, 38);
-
-    ctx.fillStyle = '#ef4444';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText(`PHASE ${curChapter.id} OF 6`, uiX + 18, mapY + 24);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText(curChapter.title.slice(3), uiX + 18, mapY + 40);
-
-    // Dynamic Chapter Content rendering inside Cockpit
-    if (t < 12) {
-      drawChapter1Details(ctx, uiX, mapY, uiW);
-    } else if (t < 24) {
-      drawChapter2Details(ctx, uiX, mapY, uiW);
-    } else if (t < 36) {
-      drawChapter3Details(ctx, uiX, mapY, uiW, t);
-    } else if (t < 48) {
-      drawChapter4Details(ctx, uiX, mapY, uiW, t);
-    } else if (t < 60) {
-      drawChapter5Details(ctx, uiX, mapY, uiW);
-    } else {
-      drawChapter6Details(ctx, uiX, mapY, uiW);
-    }
-
-    // Bottom Video Title bar & Time Scrubber
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(0, h - 42, w, 42);
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0, h - 42, w, 1);
-
-    ctx.fillStyle = '#ef4444';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText('SLAM VIDEO GUIDE: 2D MAPPING, OVERLAP FIX, FLAGS 1-5 & NAVIGATION', 15, h - 24);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText(curChapter.desc, 15, h - 10);
-
-    // Time counter readout
-    const curMin = Math.floor(t / 60);
-    const curSec = Math.floor(t % 60);
-    const totMin = Math.floor(totalDuration / 60);
-    const totSec = Math.floor(totalDuration % 60);
-    const timeStr = `${curMin}:${curSec.toString().padStart(2, '0')} / ${totMin}:${totSec.toString().padStart(2, '0')}`;
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(timeStr, w - 18, h - 18);
-  };
-
-  // Helper Drawing Functions for Cockpit UI
-  const drawChapter1Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Live ROS 2 SLAM Toolbox Scan Ingestion:', uiX + 15, mapY + 68);
-
-    const stats = [
-      { label: 'ROS 2 Topic', val: '/scan (sensor_msgs)', col: '#38bdf8' },
-      { label: 'LiDAR Hardware', val: 'YDLIDAR X2 @ /dev/ttyUSB0', col: '#4ade80' },
-      { label: 'Motor Orientation', val: 'Facing North (+X Body)', col: '#f59e0b' },
-      { label: 'Scan Frequency', val: '11.9 Hz (360 Rays/Rev)', col: '#ef4444' },
-      { label: 'SLAM Node', val: 'async_slam_toolbox_node', col: '#a855f7' },
-      { label: 'Map Resolution', val: '0.05m (5 cm per cell)', col: '#38bdf8' }
-    ];
-
-    stats.forEach((s, idx) => {
-      const sy = mapY + 86 + idx * 30;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(uiX + 12, sy, uiW - 24, 25, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#1e293b';
-      ctx.stroke();
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '9px monospace';
-      ctx.fillText(s.label, uiX + 20, sy + 16);
-
-      ctx.fillStyle = s.col;
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(s.val, uiX + uiW - 20, sy + 16);
-      ctx.textAlign = 'left';
-    });
-
-    // Pro-Tip Box
-    ctx.fillStyle = '#042f2e';
-    ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 280, uiW - 24, 45, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#14b8a6';
-    ctx.stroke();
-
-    ctx.fillStyle = '#2dd4bf';
-    ctx.font = 'bold 9px sans-serif';
-    ctx.fillText('💡 PRO TIP: Motor Alignment', uiX + 20, mapY + 296);
-    ctx.fillStyle = '#ccfbf1';
-    ctx.font = '8px sans-serif';
-    ctx.fillText('Mount YDLIDAR with motor wire facing robot front to eliminate scan skew.', uiX + 20, mapY + 312);
-  };
-
-  const drawChapter2Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Why Walls Do NOT Overlap (Root-Level Fix):', uiX + 15, mapY + 68);
-
-    // Comparison Card 1: Old Wrong Way
-    ctx.fillStyle = '#450a0a';
-    ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 84, uiW - 24, 65, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#ef4444';
-    ctx.stroke();
-
-    ctx.fillStyle = '#f87171';
+    ctx.font = '10px monospace';
+    ctx.fillText(`PITCH: ${tiltAngle.toFixed(1)}° | ROLL: 0.2°`, balX - 70, balY + 40);
+    ctx.fillStyle = '#10b981';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('❌ PREVIOUS: Relative Screen Blits', uiX + 20, mapY + 102);
-    ctx.fillStyle = '#fca5a5';
-    ctx.font = '8.5px sans-serif';
-    ctx.fillText('• Scans plotted relative to moving robot chassis', uiX + 20, mapY + 118);
-    ctx.fillText('• Result: Ghost walls, overlapping streaks, tilted rooms', uiX + 20, mapY + 132);
+    ctx.fillText('✓ GRAVITY VECTOR COMPENSATED (9.81 m/s²)', balX - 125, balY + 58);
 
-    // Comparison Card 2: New Decoupled Way
-    ctx.fillStyle = '#064e3b';
-    ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 160, uiW - 24, 85, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#10b981';
-    ctx.stroke();
-
-    ctx.fillStyle = '#34d399';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText('✓ ROBUST FIX: Fixed World Coordinates', uiX + 20, mapY + 178);
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = '8.5px sans-serif';
-    ctx.fillText('• WorldToCanvas maps to fixed (originX: -15, originY: -15)', uiX + 20, mapY + 194);
-    ctx.fillText('• Row inversion: canvas_y = (height - 1) - grid_y (North Up)', uiX + 20, mapY + 208);
-    ctx.fillText('• Raytracing clears free floor; walls stay 100% stationary', uiX + 20, mapY + 222);
-
-    // Metric Grid specs
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(uiX + 12, mapY + 260, uiW - 24, 65);
-    ctx.strokeStyle = '#334155';
-    ctx.strokeRect(uiX + 12, mapY + 260, uiW - 24, 65);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '9px monospace';
-    ctx.fillText('GRID SPECS: 600 x 600 cells (30m x 30m world)', uiX + 20, mapY + 280);
-    ctx.fillText('TRI-STATE: -1 Unknown, 0 Free Floor, 100 Red Wall', uiX + 20, mapY + 300);
+    ctx.restore();
   };
 
-  const drawChapter3Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number, t: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Interactive Drive: Forward, Backward & Steering:', uiX + 15, mapY + 68);
+  // Chapter 6: Autonomous Navigation & Order
+  const drawChapter6AutonomousNav = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.save();
 
-    const cx = uiX + uiW / 2;
-    const cy = mapY + 140;
+    const mapX = 40;
+    const mapY = 70;
+    const mapW = w - 80;
+    const mapH = h - 90;
 
-    const subT = t - 24;
-    const isFwd = subT < 4;
-    const isRev = subT >= 4 && subT < 8;
-    const isLeft = subT >= 8 && subT < 10;
-    const isRight = subT >= 10 && subT < 12;
-
-    const drawKey = (kx: number, ky: number, keyName: string, icon: string, active: boolean) => {
-      ctx.fillStyle = active ? '#ef4444' : '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(kx - 18, ky - 18, 36, 36, 6);
-      ctx.fill();
-      ctx.strokeStyle = active ? '#fca5a5' : '#334155';
-      ctx.stroke();
-
-      ctx.fillStyle = active ? '#ffffff' : '#94a3b8';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(icon, kx, ky + 1);
-      ctx.font = '8px monospace';
-      ctx.fillText(keyName, kx, ky + 12);
-      ctx.textAlign = 'left';
-    };
-
-    drawKey(cx, cy - 38, 'W', '▲', isFwd);
-    drawKey(cx, cy + 38, 'S', '▼', isRev);
-    drawKey(cx - 38, cy, 'A', '◀', isLeft);
-    drawKey(cx + 38, cy, 'D', '▶', isRight);
-    drawKey(cx, cy, 'STOP', '■', false);
-
-    // Speed Mode Indicator
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 215, uiW - 24, 45, 6);
-    ctx.fill();
+    // Floor Plan
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(mapX, mapY, mapW, mapH);
     ctx.strokeStyle = '#38bdf8';
-    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mapX, mapY, mapW, mapH);
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText('SPEED MODE SELECTION:', uiX + 20, mapY + 233);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '9px monospace';
-    ctx.fillText('• TURTLE MODE: 0.10 m/s (Recommended for Mapping)', uiX + 20, mapY + 248);
-
-    // Emergency Stop Banner
-    ctx.fillStyle = '#dc2626';
+    // Home Base
+    ctx.fillStyle = '#10b981';
     ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 275, uiW - 24, 40, 6);
+    ctx.arc(mapX + 50, mapY + 60, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🛑 EMERGENCY STOP (SPACEBAR)', uiX + uiW / 2, mapY + 300);
-    ctx.textAlign = 'left';
-  };
-
-  const drawChapter4Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number, t: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Arrange Flags 1 to 5 in Sequential Order:', uiX + 15, mapY + 68);
-
-    GUIDE_ROOMS.forEach((room, idx) => {
-      const ry = mapY + 84 + idx * 38;
-      const isUnlocked = t >= (36 + idx * 2.2) || t >= 48;
-
-      ctx.fillStyle = isUnlocked ? '#0f172a' : '#090d16';
-      ctx.beginPath();
-      ctx.roundRect(uiX + 12, ry, uiW - 24, 32, 6);
-      ctx.fill();
-      ctx.strokeStyle = isUnlocked ? room.color : '#1e293b';
-      ctx.stroke();
-
-      ctx.fillStyle = isUnlocked ? room.color : '#475569';
-      ctx.beginPath();
-      ctx.arc(uiX + 26, ry + 16, 8, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 8px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(room.id), uiX + 26, ry + 19);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = isUnlocked ? '#f8fafc' : '#64748b';
-      ctx.font = 'bold 9.5px sans-serif';
-      ctx.fillText(`${room.flagLabel}: ${room.name}`, uiX + 40, ry + 14);
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '8px monospace';
-      ctx.fillText(`Coordinates Locked • ${room.roomNum}`, uiX + 40, ry + 25);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = isUnlocked ? '#10b981' : '#64748b';
-      ctx.font = 'bold 8.5px monospace';
-      ctx.fillText(isUnlocked ? '✓ PLACED' : 'PENDING', uiX + uiW - 20, ry + 20);
-      ctx.textAlign = 'left';
-    });
-
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(uiX + 12, mapY + 285, uiW - 24, 40);
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 8.5px monospace';
-    ctx.fillText('HOW TO ARRANGE ON 2D MAP:', uiX + 20, mapY + 301);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '8px sans-serif';
-    ctx.fillText('Click "Set Flag 1..5" then click on the map to anchor each room pin.', uiX + 20, mapY + 315);
-  };
-
-  const drawChapter5Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Selecting Room 1 to 5 & Autonomous Guidance:', uiX + 15, mapY + 68);
-
-    const steps = [
-      { num: '1', title: 'Pick Room Number (1 - 5)', desc: 'User or Admin selects destination room from list' },
-      { num: '2', title: 'A* Path Planning', desc: 'Computes collision-free trajectory ribbon through doorways' },
-      { num: '3', title: 'Dynamic Guidance', desc: 'Robot drives at 0.10 m/s with 360° obstacle clearance' },
-      { num: '4', title: 'Arrival & Auto-Return', desc: '5-min wait at room, then automatically returns to HOME (0,0)' }
-    ];
-
-    steps.forEach((st, idx) => {
-      const sy = mapY + 86 + idx * 42;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(uiX + 12, sy, uiW - 24, 36, 6);
-      ctx.fill();
-      ctx.strokeStyle = '#1e293b';
-      ctx.stroke();
-
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(uiX + 28, sy + 18, 9, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(st.num, uiX + 28, sy + 21);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 9.5px sans-serif';
-      ctx.fillText(st.title, uiX + 44, sy + 15);
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '8px sans-serif';
-      ctx.fillText(st.desc, uiX + 44, sy + 28);
-    });
-
-    ctx.fillStyle = '#064e3b';
-    ctx.beginPath();
-    ctx.roundRect(uiX + 12, mapY + 270, uiW - 24, 52, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#10b981';
-    ctx.stroke();
-
-    ctx.fillStyle = '#34d399';
-    ctx.font = 'bold 9.5px monospace';
-    ctx.fillText('● AUTONOMOUS NAVIGATION ACTIVE', uiX + 20, mapY + 290);
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = '8px sans-serif';
-    ctx.fillText('Path tracking accuracy: ±2 cm with real-time obstacle avoidance.', uiX + 20, mapY + 308);
-  };
-
-  const drawChapter6Details = (ctx: CanvasRenderingContext2D, uiX: number, mapY: number, uiW: number) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('Master 5-Step Order to Arrange Everything:', uiX + 15, mapY + 68);
-
-    const orderSteps = [
-      'Step 1: Start SLAM Scanning (YDLIDAR North)',
-      'Step 2: Drive Forward/Backward to Map Walls',
-      'Step 3: Arrange Flags 1 to 5 on Room Centers',
-      'Step 4: Stop Mapping & Save Map to Database',
-      'Step 5: Dispatch Navigation to Any Room (1-5)'
-    ];
-
-    orderSteps.forEach((os, idx) => {
-      const sy = mapY + 84 + idx * 30;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(uiX + 12, sy, uiW - 24, 25, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#10b981';
-      ctx.stroke();
-
-      ctx.fillStyle = '#34d399';
-      ctx.font = 'bold 9px monospace';
-      ctx.fillText(`✓ ${os}`, uiX + 20, sy + 16);
-    });
-
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(uiX + 12, mapY + 245, uiW - 24, 75);
-    ctx.strokeStyle = '#334155';
-    ctx.strokeRect(uiX + 12, mapY + 245, uiW - 24, 75);
-
-    ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 9px monospace';
-    ctx.fillText('MAPPING STUDIO ACTION BUTTONS:', uiX + 20, mapY + 263);
+    ctx.fillText('HOME (0,0)', mapX + 65, mapY + 64);
 
-    ctx.fillStyle = '#22c55e';
-    ctx.font = '8.5px monospace';
-    ctx.fillText('[START MAPPING] [PAUSE] [STOP MAPPING]', uiX + 20, mapY + 282);
+    // Room A Target
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText('[SAVE MAP]   [CLEAR MAP]   [DELETE ALL]', uiX + 20, mapY + 302);
-  };
+    ctx.beginPath();
+    ctx.arc(mapX + mapW - 70, mapY + mapH - 60, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('ROOM A DEST', mapX + mapW - 145, mapY + mapH - 56);
 
-  const handleDrive = (cmd: 'FORWARD' | 'BACKWARD' | 'LEFT' | 'RIGHT' | 'STOP') => {
-    setInteractiveMode('sandbox');
-    const step = sandboxSpeedMode === 'BOOST' ? 12 : 6;
+    // A* Path Ribbon (Cyan dashed line)
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 4]);
+    ctx.beginPath();
+    ctx.moveTo(mapX + 50, mapY + 60);
+    ctx.lineTo(mapX + mapW * 0.4, mapY + 60);
+    ctx.lineTo(mapX + mapW * 0.4, mapY + mapH - 60);
+    ctx.lineTo(mapX + mapW - 70, mapY + mapH - 60);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    if (cmd === 'FORWARD') {
-      const rad = (sandboxPos.heading * Math.PI) / 180;
-      setSandboxPos(p => ({
-        ...p,
-        x: Math.max(50, Math.min(420, p.x + Math.cos(rad) * step)),
-        y: Math.max(50, Math.min(270, p.y - Math.sin(rad) * step))
-      }));
-    } else if (cmd === 'BACKWARD') {
-      const rad = (sandboxPos.heading * Math.PI) / 180;
-      setSandboxPos(p => ({
-        ...p,
-        x: Math.max(50, Math.min(420, p.x - Math.cos(rad) * step)),
-        y: Math.max(50, Math.min(270, p.y + Math.sin(rad) * step))
-      }));
-    } else if (cmd === 'LEFT') {
-      setSandboxPos(p => ({ ...p, heading: (p.heading + 25) % 360 }));
-    } else if (cmd === 'RIGHT') {
-      setSandboxPos(p => ({ ...p, heading: (p.heading - 25 + 360) % 360 }));
-    }
+    // 5-Step Order Box
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+    ctx.fillRect(mapX + 20, mapY + 100, 360, 100);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+    ctx.strokeRect(mapX + 20, mapY + 100, 360, 100);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('THE 5-STEP OPERATIONAL ORDER:', mapX + 32, mapY + 120);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '10px monospace';
+    ctx.fillText('1. START MAPPING  -> Initialize SLAM & odometry', mapX + 32, mapY + 138);
+    ctx.fillText('2. PAUSE          -> Freeze walls for inspection', mapX + 32, mapY + 154);
+    ctx.fillText('3. STOP MAPPING   -> Conclude room exploration', mapX + 32, mapY + 170);
+    ctx.fillText('4. SAVE MAP       -> Freeze & commit to SQLite DB', mapX + 32, mapY + 186);
+
+    ctx.restore();
   };
 
   return (
-    <div className="bg-slate-950 rounded-2xl border border-red-500/30 overflow-hidden shadow-2xl flex flex-col font-sans">
-      {/* Header bar */}
-      <div className="bg-slate-900/90 backdrop-blur-md border-b border-red-500/20 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div className="glass-panel border border-cyan-500/20 rounded-3xl overflow-hidden shadow-2xl flex flex-col font-sans">
+      {/* 1. Top Control Bar with Voice Assistant Unmute/Toggle */}
+      <div className="bg-[#0a0f1d] border-b border-cyan-500/15 px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-red-600/20 text-red-400 rounded-xl border border-red-500/30 shadow-lg">
-            <Scan size={22} />
+          <div className="p-2.5 bg-cyan-500/20 text-cyan-400 rounded-2xl border border-cyan-500/30">
+            <Video size={22} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-red-950 text-red-400 border border-red-500/40">
-                MASTER VIDEO GUIDE
+            <h3 className="font-black text-white text-base tracking-wide flex items-center gap-2">
+              <span>Interactive 2D SLAM Video Guide with Voice Assistant</span>
+              <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold">
+                60 FPS
               </span>
-              <span className="text-[10px] text-gray-400 font-mono">60 FPS Interactive Canvas</span>
-            </div>
-            <h3 className="font-black text-white text-base tracking-wide mt-0.5">
-              RoboNav 2D SLAM Mapping, Overlap Fix & Multi-Room Guide
             </h3>
+            <p className="text-xs text-gray-400 font-mono">
+              Equipment Checklist • Pin Connections • LiDAR Scans • Room A, B, C, D Flags • Speed & Balance
+            </p>
           </div>
         </div>
 
-        {/* Top Controls: Voice Narration Toggle, Mode Switcher */}
-        <div className="flex items-center gap-2">
+        {/* Voice Assistant Controls */}
+        <div className="flex items-center gap-2 font-mono">
           <button
-            onClick={() => setVoiceEnabled(!voiceEnabled)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
+            onClick={() => {
+              const next = !voiceEnabled;
+              setVoiceEnabled(next);
+              if (next) {
+                const ch = chapters.find(c => c.id === activeChapter) || chapters[0];
+                speakText(ch.narration);
+              } else if (typeof window !== 'undefined' && window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+              }
+            }}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-md ${
               voiceEnabled 
-                ? 'bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]' 
-                : 'bg-slate-800 text-gray-400 hover:text-white'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-black shadow-[0_0_15px_rgba(6,182,212,0.3)]' 
+                : 'bg-slate-900 border border-white/10 text-gray-400 hover:text-white'
             }`}
-            title="Toggle Voice Narration Audio"
           >
-            {voiceEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            <span>{voiceEnabled ? 'VOICE ON' : 'VOICE OFF'}</span>
+            {voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            <span>{voiceEnabled ? 'Voice Assistant ON' : 'Voice Assistant Muted'}</span>
           </button>
 
           <button
-            onClick={() => { setMode('simulation'); setInteractiveMode('video'); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all ${
-              mode === 'simulation' ? 'bg-red-600 text-white shadow-lg' : 'bg-slate-800 text-gray-400 hover:text-white'
-            }`}
+            onClick={handleReplayVoice}
+            className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-gray-300 transition-colors"
+            title="Replay Audio Narration"
           >
-            Interactive Simulation
-          </button>
-
-          <button
-            onClick={() => setMode('custom')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all ${
-              mode === 'custom' ? 'bg-red-600 text-white shadow-lg' : 'bg-slate-800 text-gray-400 hover:text-white'
-            }`}
-          >
-            Recorded MP4
+            <RotateCcw size={16} />
           </button>
         </div>
       </div>
 
-      {/* Video / Simulation Canvas View */}
-      <div className="relative bg-black flex items-center justify-center overflow-hidden">
-        {mode === 'simulation' ? (
-          <canvas
-            ref={canvasRef}
-            width={920}
-            height={500}
-            className="w-full h-auto max-h-[540px] aspect-[16/9] object-contain shadow-2xl"
-          />
-        ) : (
-          <div className="w-full h-[500px] flex flex-col items-center justify-center p-6 text-center">
-            {customVideoUrl ? (
-              <video
-                src={customVideoUrl}
-                controls
-                autoPlay
-                className="w-full h-full object-contain rounded-xl"
-              />
-            ) : (
-              <div className="max-w-md p-6 bg-slate-900 border border-slate-800 rounded-2xl space-y-4 shadow-xl">
-                <Video size={48} className="mx-auto text-red-400 opacity-60" />
-                <h4 className="font-bold text-white text-base">Attach Real Robot Recording (MP4/WebM)</h4>
-                <p className="text-xs text-gray-400 leading-relaxed">
-                  Upload an MP4 screen recording of your live SLAM Toolbox mapping session and multi-room flag navigation.
-                </p>
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setCustomVideoUrl(URL.createObjectURL(e.target.files[0]));
-                    }
-                  }}
-                  className="block w-full text-xs text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-red-600 file:text-white hover:file:bg-red-700 cursor-pointer"
-                />
-              </div>
-            )}
-          </div>
-        )}
+      {/* 2. Main 60 FPS HTML5 Video Canvas */}
+      <div className="relative bg-[#070b14] flex items-center justify-center p-3 sm:p-5">
+        <canvas
+          ref={canvasRef}
+          width={880}
+          height={440}
+          className="w-full h-auto max-h-[480px] aspect-[2/1] object-contain rounded-2xl border border-cyan-500/15 shadow-inner"
+        />
       </div>
 
-      {/* Interactive Chapter Scrubber & Playback Bar */}
-      <div className="px-6 py-4 bg-slate-900/95 border-t border-red-500/20 flex flex-col gap-3">
-        {/* Progress bar */}
-        <div
-          className="relative w-full h-2.5 bg-slate-800 rounded-full overflow-hidden cursor-pointer group"
+      {/* 3. Live Voice Assistant Speech Transcript Bar */}
+      <div className="px-6 py-3 bg-[#0a0f1d] border-t border-cyan-500/15 flex items-center gap-3">
+        <div className="flex items-center gap-2 text-cyan-400 font-mono text-xs font-bold shrink-0">
+          <Sparkles size={16} className="animate-spin-slow" />
+          <span>VOICE ASSISTANT:</span>
+        </div>
+        <div className="text-xs text-gray-200 font-mono italic leading-relaxed truncate">
+          "{voiceTranscript}"
+        </div>
+      </div>
+
+      {/* 4. Timeline Scrubber & Player Controls */}
+      <div className="px-6 py-3 bg-[#070b14] border-t border-cyan-500/10 flex flex-col gap-3 font-mono">
+        {/* Scrubber Bar */}
+        <div 
+          className="relative w-full h-2.5 bg-slate-950 rounded-full overflow-hidden cursor-pointer border border-white/10"
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
-            const pct = (e.clientX - rect.left) / rect.width;
-            setCurrentTime(pct * totalDuration);
-            setInteractiveMode('video');
+            const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const newT = pct * totalDuration;
+            setCurrentTime(newT);
+            const targetCh = chapters.find(c => newT >= c.start && newT < c.end) || chapters[0];
+            speakText(targetCh.narration);
           }}
         >
           <div
-            className="h-full bg-gradient-to-r from-red-600 to-red-400 shadow-[0_0_12px_rgba(239,68,68,0.8)] transition-all duration-75"
+            className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-75"
             style={{ width: `${(currentTime / totalDuration) * 100}%` }}
           />
         </div>
 
-        {/* Video Player Controls & Chapter Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        {/* Control Buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => { setIsPlaying(!isPlaying); setInteractiveMode('video'); }}
-              className="p-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all shadow-lg shadow-red-600/30"
+              onClick={() => setIsPlaying(!isPlaying)}
+              className="p-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-xl font-bold transition-all shadow-md"
               title={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? <Pause size={17} /> : <Play size={17} />}
+              {isPlaying ? <Pause size={16} /> : <Play size={16} />}
             </button>
 
             <button
-              onClick={() => { setCurrentTime(0); setIsPlaying(true); setInteractiveMode('video'); }}
-              className="p-2.5 bg-slate-800 hover:bg-slate-700 text-gray-300 rounded-xl transition-colors"
-              title="Replay from start"
+              onClick={() => {
+                setCurrentTime(0);
+                setIsPlaying(true);
+                speakText(chapters[0].narration);
+              }}
+              className="p-2 bg-slate-900 hover:bg-slate-800 text-gray-300 rounded-xl border border-white/10 transition-colors"
+              title="Restart Tutorial"
             >
-              <RotateCcw size={17} />
+              <RotateCcw size={16} />
             </button>
 
-            <span className="text-xs text-gray-300 font-mono font-bold">
+            <span className="text-gray-400 font-bold ml-2">
               {Math.floor(currentTime)}s / {totalDuration}s
             </span>
           </div>
 
-          {/* Quick Chapter Navigation Buttons */}
+          {/* Direct Chapter Buttons */}
           <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-            {chapters.map(c => {
-              const Icon = c.icon;
-              const isActive = activeChapter === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => { jumpToChapter(c.start); setInteractiveMode('video'); }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
-                    isActive
-                      ? 'bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
-                      : 'bg-slate-800/80 text-gray-300 hover:bg-slate-700 hover:text-white'
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{c.title}</span>
-                </button>
-              );
-            })}
+            {chapters.map(c => (
+              <button
+                key={c.id}
+                onClick={() => jumpToChapter(c.id)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border ${
+                  activeChapter === c.id
+                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50 shadow-[0_0_10px_rgba(6,182,212,0.2)]'
+                    : 'bg-slate-900/60 text-gray-400 border-white/10 hover:text-white'
+                }`}
+              >
+                {c.title}
+              </button>
+            ))}
           </div>
 
           {/* Speed Selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 font-mono">Speed:</span>
-            {[1, 1.5, 2].map(s => (
+          <div className="flex items-center gap-1.5 text-xs text-gray-400">
+            <span>Speed:</span>
+            {[1, 1.25, 1.5, 2].map((s) => (
               <button
                 key={s}
                 onClick={() => setPlaybackSpeed(s)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
-                  playbackSpeed === s ? 'bg-red-600 text-white shadow-md' : 'bg-slate-800 text-gray-400 hover:text-white'
+                className={`px-2 py-0.5 rounded-lg font-bold transition-colors ${
+                  playbackSpeed === s ? 'bg-cyan-500 text-black' : 'bg-slate-900 text-gray-400 hover:text-white'
                 }`}
               >
                 {s}x
@@ -1052,126 +866,50 @@ export const SlamVideoGuide = () => {
         </div>
       </div>
 
-      {/* Interactive Practice Sandbox: Room 1 to 5 Selector & Forward/Backward Drive */}
-      <div className="p-6 bg-slate-950/90 border-t border-red-500/20 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Room 1 to 5 Selection & Navigation Test */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 flex items-center gap-2">
-              <Compass size={15} /> Select Room 1, 2, 3, 4, or 5 (Live Navigation)
+      {/* 5. Interactive Room A, Room B, Room C, Room D Flag Testing Section */}
+      <div className="p-6 bg-[#0a0f1d] border-t border-cyan-500/15 space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-white/10 pb-3 font-mono">
+          <div className="flex items-center gap-2">
+            <Flag size={18} className="text-cyan-400" />
+            <h4 className="text-sm font-black text-white uppercase">
+              Interactive Room A, Room B, Room C, Room D Dispatcher
             </h4>
-            <span className="text-[10px] text-gray-400 font-mono">Click to test path</span>
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {GUIDE_ROOMS.map(r => (
-              <button
-                key={r.id}
-                onClick={() => {
-                  setSelectedRoomId(r.id);
-                  setInteractiveMode('sandbox');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  selectedRoomId === r.id
-                    ? 'bg-red-950/80 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)]'
-                    : 'bg-slate-900/80 border-white/10 hover:border-white/30'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">{r.roomNum}</span>
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: r.color }} />
-                </div>
-                <div className="text-[11px] font-bold mt-1 text-gray-300 truncate">{r.name}</div>
-                <div className="text-[9px] text-gray-400 truncate mt-0.5">{r.desc}</div>
-              </button>
-            ))}
-
-            {/* Auto-Return Home button */}
-            <button
-              onClick={() => {
-                setSelectedRoomId(null);
-                setInteractiveMode('sandbox');
-                setSandboxPos({ x: 190, y: 155, heading: 90 });
-              }}
-              className="p-3 rounded-xl border border-green-500/40 bg-green-950/40 hover:bg-green-900/50 text-left transition-all"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-green-300">HOME</span>
-                <span className="w-2 h-2 rounded-full bg-green-400" />
-              </div>
-              <div className="text-[11px] font-bold mt-1 text-green-200">Return (0,0)</div>
-              <div className="text-[9px] text-green-400/80">Auto-Dock Station</div>
-            </button>
-          </div>
+          <span className="text-xs text-gray-400">
+            Click any room to test autonomous pathing & voice announcement
+          </span>
         </div>
 
-        {/* Right: Driving Controls Test (Forward, Backward, Turning) */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 flex items-center gap-2">
-              <Gamepad2 size={15} /> Move Forward, Backward & Steer (Sandbox Test)
-            </h4>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setSandboxSpeedMode('TURTLE')}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${sandboxSpeedMode === 'TURTLE' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-gray-400'}`}
-              >
-                TURTLE 0.10 m/s
-              </button>
-              <button
-                onClick={() => setSandboxSpeedMode('BOOST')}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${sandboxSpeedMode === 'BOOST' ? 'bg-red-600 text-white' : 'bg-slate-800 text-gray-400'}`}
-              >
-                BOOST 0.18 m/s
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-2 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+          {ROOM_FLAGS.map((room) => (
             <button
-              onClick={() => handleDrive('LEFT')}
-              className="p-3 bg-slate-900 hover:bg-slate-800 text-white border border-white/10 rounded-xl font-mono text-xs font-bold transition-all shadow-lg active:scale-95"
-              title="Turn Left (A)"
+              key={room.id}
+              onClick={() => {
+                setSelectedRoomId(room.id);
+                speakText(`Selecting ${room.name}. Robot will calculate collision-free A-star trajectory to coordinates.`);
+              }}
+              className={`p-3.5 rounded-2xl border text-left transition-all ${
+                selectedRoomId === room.id
+                  ? 'bg-cyan-500/15 border-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.2)]'
+                  : 'bg-slate-950/70 border-white/10 hover:border-white/20'
+              }`}
             >
-              <ArrowLeft size={16} />
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-xs text-white">{room.name}</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: `${room.color}25`, color: room.color }}>
+                  Flag {room.flagNumber}
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400">{room.desc}</p>
+              <div className="text-[10px] text-cyan-400 mt-2 font-bold flex items-center gap-1">
+                <MapPin size={11} /> Waypoint: ({room.x / 40}m, {room.y / 40}m)
+              </div>
             </button>
-
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={() => handleDrive('FORWARD')}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-mono text-xs font-bold flex items-center gap-1.5 transition-all shadow-lg shadow-red-600/30 active:scale-95"
-                title="Move Forward (W)"
-              >
-                <ArrowUp size={16} /> FORWARD
-              </button>
-
-              <button
-                onClick={() => handleDrive('BACKWARD')}
-                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white border border-white/10 rounded-xl font-mono text-xs font-bold flex items-center gap-1.5 transition-all shadow-lg active:scale-95"
-                title="Move Backward / Reverse (S)"
-              >
-                <ArrowDown size={16} /> BACKWARD
-              </button>
-            </div>
-
-            <button
-              onClick={() => handleDrive('RIGHT')}
-              className="p-3 bg-slate-900 hover:bg-slate-800 text-white border border-white/10 rounded-xl font-mono text-xs font-bold transition-all shadow-lg active:scale-95"
-              title="Turn Right (D)"
-            >
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              onClick={() => handleDrive('STOP')}
-              className="px-4 py-6 bg-red-700 hover:bg-red-800 text-white rounded-xl font-mono text-xs font-bold transition-all shadow-lg active:scale-95 ml-2"
-              title="Emergency Stop"
-            >
-              E-STOP
-            </button>
-          </div>
+          ))}
         </div>
       </div>
     </div>
   );
 };
+
+export default SlamVideoGuide;
